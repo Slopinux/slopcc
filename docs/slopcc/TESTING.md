@@ -1,11 +1,11 @@
 # slopcc tests
 
-Shared rules, deadlines and quality gates: [TESTING.md](../TESTING.md). Statements that cite
-STATUS.md for a result from before 2026-12-22 mean [STATUS-ARCHIVE.md](../STATUS-ARCHIVE.md).
+Shared rules, deadlines and quality gates: [TESTING.md](https://github.com/Slopinux/slopinux/blob/main/docs/TESTING.md). Statements that cite
+STATUS.md for a result from before 2026-12-22 mean [STATUS-ARCHIVE.md](https://github.com/Slopinux/slopinux/blob/main/docs/STATUS-ARCHIVE.md).
 
 ## Where each suite runs after the move
 
-`slopcc/` moves to its own repository (D-253, D-255, [phase 3C](../DECENTRALIZATION.md)). Until
+`slopcc/` moves to its own repository (D-253, D-255, [phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)). Until
 then every suite runs here. There, group A is `make check`, and group B `make system-check`,
 `make system-stage2` and `make system-stage2-opt`, in a checkout of this repository at the commit
 in `slopinux.commit` (`slopcc/repository/settings.mk`). The three fuzzers and the two
