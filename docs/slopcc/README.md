@@ -4513,7 +4513,7 @@ and two open design questions.
 | `libc-test`, `libc-test-debug` | `slopld -static -Map=P.map -o P OBJECTS start.o LIB`; the ELF audit with the map follows outside the restricted build |
 
 `OPTS` are the GCC build's `-I`, `-D` and `-U` options (`-Isloplibc/include
--Isloplibc/arch/x86_64 -Islopinit -Isloplog -U_FORTIFY_SOURCE`); slopcc refuses GCC's
+-Isloplibc/arch/x86_64 -Islopinit -Isloplogd -U_FORTIFY_SOURCE`); slopcc refuses GCC's
 other options, whose effects are its fixed behaviour or features it does not have
 (D-145 choice 3). Each C file is two commands; the build does not use `slopcc -c`
 (below; choice 2). An object depends on every header and on the tools (no `-MMD`).
@@ -4661,7 +4661,7 @@ are usage errors (status 2): `slopcc -E` and slopas take those. `/proc` must be 
 | Target | What |
 |---|---|
 | `slopcc-libc` | the restricted build, its check and replay (above), then the ELF audit of both programs |
-| `slopcc-build-check-test` | `tests/slopcc-build/slopcc_build_check_test.py`: 52 small builds (`tests/slopcc-build/buildcheck/cases.mk`) made and checked by `scripts/slopcc-build.py`, each in a source tree of its own below `build/` (copies of the driver, the recorder, the makefiles and the sources, which are kept as `NAME.c.in` and `s.S.in`, never `NAME.c`, because `make analyze` and `slopcc-diff` take every `*.c` in the tree as a project source; the source directories are the fixtures' directory and `scripts`): 4 must pass (one with objects under `obj/as/ld/` and `-DMODE=as -DLD=ld`, one that writes below `.claude/worktrees/`, outside the source directories, during the build), 48 must fail, each with the message of the check meant for it: the review's attempts EV01–EV19 (for each, the test checks the attempt really ran), EV14 and EV17 with their record entries deleted, an object from outside linked in, an object no recorded command wrote, `gcc` added to `toolbin`, a `toolbin` link changed, an uncompiled source, a program changed after the check (caught by `verify`), slopcc overwritten during the build, a command added to the record, `-I/usr/include`, an output written twice, a command substitution inside a `-D` option, slopas on assembly no recorded slopcc wrote; and the `--wrap` cases: a program whose link needs `--wrap=bc_get` must pass and, run, exit with 42 (41 without the wrap), and slopld commands with `--wrap=` empty, a name that is not a C identifier, two names joined by a comma, `--wrap NAME` as two words, `-wrap=`, `-Wl,--wrap=`, `--wrap=` before `-Map=`, after `-o FILE`, after the inputs, followed by `-static` or by a bare word must fail (in five of them slopld itself accepts the spelling, and the test checks the program was linked); and a source changed during the build, a compile that reads a macro-only header outside the source directories (`tests/slopcc/bcout/out.h`), and that header changed by the build before the compile. Its recipe also runs `tests/slopcc/slopcc_libc_target_test.py` (issue #389): the real `slopcc-libc` target on a stand-in verified build with current stamps must fail with `libsloplibc.a` removed and with `bin/libc-test` changed, and pass after restoring them, leaving a verified build |
+| `slopcc-build-check-test` | `tests/slopcc-build/slopcc_build_check_test.py`: 52 small builds (`tests/slopcc-build/buildcheck/cases.mk`) made and checked by `scripts/slopcc-build.py`, each in a source tree of its own below `build/` (copies of the driver, the recorder, the makefiles and the sources, which are kept as `NAME.c.in` and `s.S.in`, never `NAME.c`, because `make analyze` and `slopcc-diff` take every `*.c` in the tree as a project source; the source directories are the fixtures' directory and `scripts`): 4 must pass (one with objects under `obj/as/ld/` and `-DMODE=as -DLD=ld`, one that writes below `.claude/worktrees/`, outside the source directories, during the build), 48 must fail, each with the message of the check meant for it: the review's attempts EV01–EV19 (for each, the test checks the attempt really ran), EV14 and EV17 with their record entries deleted, an object from outside linked in, an object no recorded command wrote, `gcc` added to `toolbin`, a `toolbin` link changed, an uncompiled source, a program changed after the check (caught by `verify`), slopcc overwritten during the build, a command added to the record, `-I/usr/include`, an output written twice, a command substitution inside a `-D` option, slopas on assembly no recorded slopcc wrote; and the `--wrap` cases: a program whose link needs `--wrap=bc_get` must pass and, run, exit with 42 (41 without the wrap), and slopld commands with `--wrap=` empty, a name that is not a C identifier, two names joined by a comma, `--wrap NAME` as two words, `-wrap=`, `-Wl,--wrap=`, `--wrap=` before `-Map=`, after `-o FILE`, after the inputs, followed by `-static` or by a bare word must fail (in five of them slopld itself accepts the spelling, and the test checks the program was linked); and a source changed during the build, a compile that reads a macro-only header outside the source directories (`tests/slopcc-build/bcout/out.h`), and that header changed by the build before the compile. Its recipe also runs `tests/slopcc-build/slopcc_libc_target_test.py` (issue #389): the real `slopcc-libc` target on a stand-in verified build with current stamps must fail with `libsloplibc.a` removed and with `bin/libc-test` changed, and pass after restoring them, leaving a verified build |
 | `slopcc-libc-test` | `scripts/tests/libc-test.sh` on `build/slop/bin/libc-test` and `libc-test-debug`, every run the GCC builds get (no arguments, one and three arguments, the memory-limited run, standard error order, the direct standard-input read, termination); must pass completely |
 | `slopcc-libc-compare` | `tests/slopcc-build/libc_compare.py`: each of the 123 objects (104 until 2026-12-19) assembled again by GNU `as` from slopcc's assembly (equal to slopas's under `as_elf.py`'s comparison: sections, contents, symbols, relocations, not byte identity) and compared with the GCC-built object of the same source and options; the archives and programs compared with GCC's (D-145 choice 7) |
 | `slopcc-libc-compare-test` | `tests/slopcc-build/libc_compare_test.py`: 23 pairs of small builds (`tests/slopcc-build/libccompare/NAME.c.in`, copied to `NAME.c` below `build/`), one good, each other with one difference the comparison must report with its message: an undefined symbol, slopas's object unlike GNU `as`'s (and not counted as equal), archive members, a global object's size, a binding, a block-scope static's size, a local function GCC keeps, an initial value, a relocation target, an unlisted constant static, the linked members and globals, a missing GCC archive (a FAIL line, not a traceback), a file-scope static's initialiser lost (`static int bc_s = 7;` against `static int bc_s;`) and one gained, a global's initialiser lost, a thread-local object's initial value, size and (block-scope) size, and the list `GCC_CALLS` (the listed call in another object, no longer there, another name missing, a source that names the function itself); the good pair holds `static int bc_zero = 0;`, which must compare equal |
@@ -5433,7 +5433,7 @@ slopcc's assembly now also sees one written in a `.S` file (`sigreturn.S`,
 zero an array or structure, as in the plain object of the same source (`netdb.o`;
 slopsh's `complete`, `input`, `main`, `parse`, `script`; slopgfx's `desktop`, `peer`,
 `seat` and its test's `lifecycle`). Two entries went: GCC's UBSan objects of
-`slopuser/db.c` in the two test builds keep the function that calls `chown`.
+`slopauth/src/db.c` in the two test builds keep the function that calls `chown`.
 `slopcc-libc-compare-test`: 43 cases; its passing UBSan case includes `netdb.o`, which
 passes only through its entry.
 
@@ -5746,9 +5746,9 @@ Design decision: D-149 (docs/slopcc/DECISIONS.md), with the owners' decisions of
 | Component | Programs and archives in `build/slop/` |
 |---|---|
 | slophello | `bin/slophello` |
-| slopfetch | `bin/slopfetch` |
 | sloplibc | `bin/thread-fault` (the thread library's fault test, linked with `--wrap=slop_thread_clone --wrap=free --wrap=read`, as GCC's); the rest of sloplibc is §15's |
 | slopcrypto | `lib/libslopcrypto.a`, `bin/slopcrypto-test` |
+| slopauth | `lib/libslopauth.a` (checked by `scripts/check-no-test-hooks.sh` with each program that links it) |
 | slopuser | `bin/slopuser`, `login`, `login-verify`, `passwd` (each also checked by `scripts/check-no-test-hooks.sh`, outside the restricted build), `getty`, `slopuser-test`, `passwd-test`, `slopuser-auth-test`, `login-tty-survivor` |
 | stage 6 tests | `bin/stage6-disk-test`, `stage6-journal-record`, `stage6-crash-writer` |
 | slopinit | `bin/slopinit`, `slopctl`, `slopinit-test`, `slopinit-selftest`, `slopinit-test-service`, `logfwd-test` |
@@ -5854,7 +5854,7 @@ Building them was not tried, so none is left out because a tool refused it. slop
 | `run-tests-order-test` | no slopcc QEMU suite runs before the last default-build suite of `run-tests` (all seven, 14i's two libc-test boots included) | `make check` |
 
 The host suites, one target each (`make slopcc-components-test` runs them all):
-`slophello-test-slopcc`, `slopfetch-test-slopcc`, `thread-fault-test-slopcc`,
+`slophello-test-slopcc`, `thread-fault-test-slopcc`,
 `slopbox-test-slopcc`, `slopsh-test-slopcc`, `sloplog-test-slopcc`, `slopinit-test-slopcc`, `logfwd-test-slopcc`,
 `journal-fuzz-slopcc`, `slopcrypto-test-slopcc`, `slopuser-test-slopcc`,
 `slopuser-auth-test-slopcc`, `passwd-test-slopcc`, `slopnet-test-slopcc`,
@@ -6024,7 +6024,6 @@ limit:
 |---|---|---|---|
 | `slopnet-fuzz-slopcc`, `resolv-fuzz-slopcc` (whole run) | 10.1 s, 10.2 s | 41 | 600 s |
 | `thread-fault-test-slopcc` (whole run) | 0.2 s | 0.8 | 10 s |
-| `slopfetch-test-slopcc` | 0.13 s | 0.5 | 20 s |
 | `logfwd-test-slopcc` | 0.34 s; 0.13 s | 1.3; 0.5 | 10 s; 5 s |
 | `slopnet-test-slopcc` | 1.0 s | 4.1 | 20 s |
 | `resolv-host-test-slopcc` | 4.0 s | 16.2 | 30 s |
@@ -7187,12 +7186,12 @@ choices of D-219 await the owners.
 | Package | Content | Made by |
 |---|---|---|
 | `slopcc-bootstrap` 0.1.0 | `bin/`: stage 2's slopcc, slopas, slopld and sloparc | the ordinary build; `spam package` signs it |
-| `slopcc` 0.1.1 | `bin/`: the four tools and `cc` (§21); `lib/`: `libsloplibc.a`, `start.o`; `include/`: sloplibc's headers | `spam build` from source, with `slopcc-bootstrap` |
+| `slopcc` 0.1.2 | `bin/`: the four tools and `cc` (§21); `lib/`: `libsloplibc.a`, `start.o`; `include/`: sloplibc's headers | `spam build` from source, with `slopcc-bootstrap` |
 | `slophello` 0.1.0 | `bin/slophello` | `spam build` from source, with `slopcc` |
 
 ### Using the compiler in a recipe
 
-Name it in `package.toml` (`[dependencies]` with `build = ["slopcc"]`) and write full
+Name it in `package.toml` (`[dependencies]` with `build = ["slopcc@>=0.1.2,<0.2.0"]`) and write full
 paths in the script, as `spam/recipes/slophello/build.sh.in` does:
 
 ```sh
@@ -7200,6 +7199,11 @@ paths in the script, as `spam/recipes/slophello/build.sh.in` does:
 /deps/slopcc/bin/slopld -static -o "$DESTDIR/bin/hello" hello.o \
     /deps/slopcc/lib/start.o /deps/slopcc/lib/libsloplibc.a
 ```
+
+The lower limit is the first release whose C library has what the recipe needs. The upper one is there
+because 0.2.0 will not have the library any more (D-261). The twelve recipes that D-277 names ask for
+exactly this. `slopfetch` and `slophello` still ask for any `slopcc`, until step 3 of D-261 changes
+them.
 
 ### `make slopcc-packages`
 
@@ -7265,7 +7269,8 @@ The guest has QEMU's default 256 MiB of memory.
 ### Not done in 14n
 
 - Publishing: a key holder does it (326.b). `slopcc` 0.1.0 and 0.1.1 are in the live
-  `dev` repository ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)); `slopcc-bootstrap` is not.
+  `dev` repository ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)); `slopcc-bootstrap` is not. 0.1.2, the
+  version made here, is not published yet.
 - `slopcc` does not link (`cc` does, §21), and recipes cannot find it by name (D-219, 322.a).
 
 ## 21. The command `cc`
@@ -7288,7 +7293,8 @@ cc [-c] [-o output] [-I dir] [-D name[=value]] [-U name] [-O0|-O1] file.c|file.S
 
 Every other option (`-l`, `-L`, `-O2`, `-g`, `-shared`, ...) and every other kind of file is
 a usage error. `cc` compiles and links nothing itself (`slopcc/ccmain.c`); it runs the
-tools of its own directory, where ROOT is the directory above that one:
+tools of its own directory, where ROOT is the directory above that one, or another place
+if that has no C library (below):
 
 ```sh
 slopcc -c OPTIONS -I ROOT/include -o OBJECT file.c
@@ -7300,6 +7306,14 @@ slopld -static -o OUTPUT OBJECT... ROOT/lib/start.o ROOT/lib/libsloplibc.a
   a SPAM profile, do not matter. The `slopcc` package has this layout. In the build tree
   `build/bin/cc` finds `build/include` (a link to `sloplibc/include`) and
   `build/lib/start.o`, which `make slopcc` puts there for it.
+- **Without a C library in ROOT** (neither `lib/start.o` nor `lib/libsloplibc.a`) `cc` takes it
+  from the first of two other places that has it: the SPAM profile, found as the directory above
+  that of the last link `cc` was started through, and the package `sloplibc` beside its own, as in
+  `/deps` of a build. The directory, its `lib/` and its `include/` must belong to root or to
+  `cc`'s owner, and nobody else may write to them; `cc` does not check what is below. If it finds
+  no library that it may use, a failed run ends with a note: no C library was found, or which
+  directory was not used and why. This is for a later `slopcc` package that depends on
+  `sloplibc` (D-261); the present one has the library itself.
 - **Order:** the caller's `-I` directories are searched before the library's; the linker
   gets the files in the order of the command line, sloplibc last.
 - **Intermediate files** are files in memory, as in `slopcc -c` (§15): nothing is left

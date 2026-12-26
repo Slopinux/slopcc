@@ -1,4 +1,5 @@
 /build/
 /sdk/
-/sloplibc/
 *.slpkg
+__pycache__/
+/sloplibc/

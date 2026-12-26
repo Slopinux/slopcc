@@ -2,6 +2,10 @@
 
 # slopcc compiles all of sloplibc. The packages and the build driver name its files by
 # sloplibc/, so make copies the SDK's source there and then starts again.
+# A sloplibc.lock puts a candidate of sloplibc there instead (D-260), whose vars.mk includes
+# objects.mk.
+BUILD_FILES += sloplibc/objects.mk
+ifeq ($(filter sloplibc,$(LIBRARIES)),)
 include sloplibc/objects.mk
 sloplibc/objects.mk: sdk/source/sloplibc/objects.mk
 	@rm -rf sloplibc build/sloplibc
@@ -15,11 +19,15 @@ sloplibc-copy-test:
 	@diff -r sdk/source/sloplibc sloplibc
 	@echo "sloplibc-copy-test: PASS"
 
-# build/bin/cc looks for the library beside its own directory.
-CC_ROOT_FILES += $(LIBDIR)/libsloplibc.a
 $(LIBDIR)/libsloplibc.a: $(SLOPLIBC_LIB)
 	@mkdir -p $(dir $@)
 	@cp $< $@
+else
+sloplibc-copy-test:
+endif
+
+# build/bin/cc looks for the library beside its own directory.
+CC_ROOT_FILES += $(LIBDIR)/libsloplibc.a
 
 UBSAN_PROGRAMS := slopcc-ubsan slopas-ubsan slopld-ubsan sloparc-ubsan cc-ubsan
 
@@ -27,10 +35,11 @@ $(eval $(call BOOT_TEST,slopcc,tests/slopcc/boot.sl,slopcc slopas slopld sloparc
 
 # A release is two packages of stage 2's tools, slopcc and slopcc-bootstrap, as
 # scripts/make-slopcc-packages.py prepares them, each in its own directory of build/release
-# laid out as release.py does it. The version is in that script. slopcc is also tried as an
-# update from version 0.0.0; the starting package has no recipe.
-RELEASE_VERSION := $(shell sed -n 's/^VERSIONS = {"slopcc": "\([0-9.]*\)".*/\1/p' \
-                       scripts/make-slopcc-packages.py)
+# laid out as release.py does it. The version is in that script, and nothing given to make may
+# change it (#552). slopcc is also tried as an update from version 0.0.0; the starting package
+# has no recipe.
+override RELEASE_VERSION := $(shell sed -n 's/^VERSIONS = {"slopcc": "\([0-9.]*\)".*/\1/p' \
+                                scripts/make-slopcc-packages.py)
 
 # $(1): what make slopcc-packages wrote, $(2): a new directory, $(3): the packages
 define LAY_OUT
@@ -44,12 +53,19 @@ define LAY_OUT
 endef
 
 .PHONY: release
+release: override SLOPCC_VERSION := $(RELEASE_VERSION)
 release: slopcc-packages sloplibc-copy-test
 	$(CHECK_VERSION)
 	@$(MAKE) --no-print-directory SLOPCC_PACKAGES=$(BUILD)/previous-packages \
 	    SLOPCC_VERSION=0.0.0 slopcc-packages
 	$(call LAY_OUT,$(BUILD)/previous-packages,build/previous,slopcc)
 	$(call LAY_OUT,$(SLOPCC_PACKAGES),build/release,slopcc slopcc-bootstrap)
+	@for part in tree recipe; do \
+	    grep -qxF 'version = "$(RELEASE_VERSION)"' build/release/slopcc/$$part/package.toml || { \
+	        echo "release: slopcc/$$part/package.toml does not have version $(RELEASE_VERSION)" >&2; \
+	        exit 1; \
+	    }; \
+	done
 	@cd build/release && sha256sum slopcc/SHA256SUMS slopcc-bootstrap/SHA256SUMS >SHA256SUMS
 	@$(PYTHON) $(SDK)/release.py try build/release/slopcc $(SDK)/bin/spam \
 	    --previous build/previous/slopcc

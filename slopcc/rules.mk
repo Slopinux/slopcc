@@ -106,9 +106,12 @@ $(BUILD)/include:
 	@mkdir -p $(dir $@)
 	@ln -sfn $(abspath $(SLOPLIBC_INCLUDE)) $@
 
+# Where sloplibc's own rules are read, they have this one (sloplibc/library.mk).
+ifeq ($(wildcard sloplibc/library.mk),)
 $(LIBDIR)/start.o: $(SLOPLIBC_START)
 	@mkdir -p $(dir $@)
 	@cp $< $@
+endif
 
 $(SLOPLD_FUZZ): $(SLOPLD_FUZZ_OBJS) $(SLOPLIBC_UBSAN_START) $(SLOPLIBC_UBSAN_LIB)
 	@mkdir -p $(dir $@)
@@ -156,7 +159,7 @@ slopcc-diff: $(BUILD)/.audit-slopcc
 slopcc-fuzz: $(BUILD)/.audit-slopcc-pp-fuzz $(BUILD)/.audit-slopcc
 	@mkdir -p $(BUILD)/test/slopcc/fuzz
 	@timeout $$($(PYTHON) tests/slopcc/limits.py slopcc-fuzz) $(SLOPCC_PP_FUZZ) $(SLOPCC_FUZZ_CASES) -w$(BUILD)/test/slopcc/fuzz \
-	    -x$(SLOPCC_TOOLS)/slopcc -Isloplibc/include -Isloplibc/arch/x86_64 -Islopinit -Isloplog \
+	    -x$(SLOPCC_TOOLS)/slopcc -Isloplibc/include -Isloplibc/arch/x86_64 -Islopinit -Isloplogd \
 	    $(SLOPCC_FUZZ_SOURCES)
 
 # The parser (14b): syntax-tree cases and malformed inputs with exact expected output,
@@ -188,7 +191,7 @@ slopcc-sema-fuzz: $(BUILD)/.audit-slopcc-sema-fuzz
 	@mkdir -p $(BUILD)/test/slopcc/sema-fuzz/gcc
 	@timeout 900 $(SLOPCC_SEMA_FUZZ) $(SLOPCC_SEMA_FUZZ_CASES) \
 	    -w$(BUILD)/test/slopcc/sema-fuzz -Isloplibc/include -Isloplibc/arch/x86_64 \
-	    -Islopinit -Isloplog $(filter %.c,$(SLOPCC_FUZZ_SOURCES))
+	    -Islopinit -Isloplogd $(filter %.c,$(SLOPCC_FUZZ_SOURCES))
 	@CC="$(CC)" $(PYTHON) tests/slopcc/sema_fuzz_gcc_check.py $(BUILD)/test/slopcc/sema-fuzz/gcc
 
 # slopcc code generation (14d, D-140; docs/slopcc/README.md §10 "Tests").
@@ -417,7 +420,8 @@ slopcc-selfhost: $(SLOPCC3)-O0/.built $(SLOPCC3)-O1/.built $(ELF_AUDIT)
 # together, below SLOPCC_PACKAGES, the trees a key holder signs with `spam package` (the
 # starting package slopcc-bootstrap, slopcc and slophello) and the recipes of the last two.
 # It signs nothing and reads no key. The tools are stage 2's, without optimisation, and
-# slophello is built with them as its recipe does it; all are audited here.
+# slophello is built with them as its recipe does it; all are audited here, slophello before it
+# gets its name, so that the next make does not take one that failed.
 SLOPCC_PACKAGES := $(BUILD)/slopcc-packages
 SLOPCC_PACKAGES_OBJS = $(patsubst $(OBJ)/%,%,$(1))
 # SLOPCC_VERSION names another version than the script's, for the trial of a release.
@@ -430,9 +434,10 @@ $(SLOPCC_SLOPHELLO): $(SLOPCC2)-O0/.built slophello/slophello.c $(ELF_AUDIT)
 	@$(BUILD_STEP) $(LOGS)/compile-slopcc-slophello.log $(SLOPCC2)-O0/bin/slopcc -c \
 	    -Isloplibc/include -o $@.o slophello/slophello.c
 	@$(BUILD_STEP) $(LOGS)/link-slopcc-slophello.log $(SLOPCC2)-O0/bin/slopld -static \
-	    -Map=$@.map -o $@ $@.o $(SLOPCC2)-O0/obj/sloplibc/arch/x86_64/start.o \
+	    -Map=$@.map -o $@.new $@.o $(SLOPCC2)-O0/obj/sloplibc/arch/x86_64/start.o \
 	    $(SLOPCC2)-O0/lib/libsloplibc.a
-	@$(BUILD_STEP) $(LOGS)/audit-slopcc-slophello.log $(PYTHON) $(ELF_AUDIT) --map $@.map $@
+	@$(BUILD_STEP) $(LOGS)/audit-slopcc-slophello.log $(PYTHON) $(ELF_AUDIT) --map $@.map $@.new
+	@mv $@.new $@
 
 $(SLOPCC_PACKAGES)/SHA256SUMS: $(SLOPCC2)-O0/.built $(SLOPCC_SLOPHELLO) LICENSE \
         slophello/slophello.c $(ELF_AUDIT) scripts/make-slopcc-packages.py \
@@ -521,7 +526,8 @@ slopld-fuzz: $(BUILD)/.audit-slopld-fuzz $(SLOPLIBC_START) $(SLOPLIBC_LIB) $(SLO
 # determinism; every diagnostic; on sloparc and sloparc-ubsan. The archives are
 # prerequisites: the test only reads them and never builds (make -j check).
 SLOPARC_LIBS := $(SLOPLIBC_LIB) $(SLOPLIBC_DEBUG_LIB) $(SLOPLIBC_UBSAN_LIB) \
-                $(SLOPLIBC_UBSAN_DEBUG_LIB) $(SLOPCRYPTO_LIB) $(SLOPCRYPTO_UBSAN_LIB)
+                $(SLOPLIBC_UBSAN_DEBUG_LIB) $(SLOPCRYPTO_LIB) $(SLOPCRYPTO_UBSAN_LIB) \
+                $(SLOPAUTH_LIB) $(SLOPAUTH_UBSAN_LIB)
 sloparc-test: $(BUILD)/.audit-sloparc $(BUILD)/.audit-sloparc-ubsan $(BUILD)/.audit-slopld \
               $(SLOPARC_LIBS)
 	@BUILD="$(BUILD)" AR="$(AR)" MAKE="$(MAKE)" SLOPARC_LIBS="$(SLOPARC_LIBS)" \
@@ -593,7 +599,7 @@ slopcc-parse-fuzz: $(BUILD)/.audit-slopcc-parse-fuzz
 	@mkdir -p $(BUILD)/test/slopcc/parse-fuzz/gcc
 	@timeout 900 $(SLOPCC_PARSE_FUZZ) $(SLOPCC_PARSE_FUZZ_CASES) \
 	    -w$(BUILD)/test/slopcc/parse-fuzz -Isloplibc/include -Isloplibc/arch/x86_64 \
-	    -Islopinit -Isloplog $(filter %.c,$(SLOPCC_FUZZ_SOURCES))
+	    -Islopinit -Isloplogd $(filter %.c,$(SLOPCC_FUZZ_SOURCES))
 	@CC="$(CC)" $(PYTHON) tests/slopcc/fuzz_gcc_check.py $(BUILD)/test/slopcc/parse-fuzz/gcc
 
 # slopas (14g, D-142): hand-written cases with exact expected bytes, objects,

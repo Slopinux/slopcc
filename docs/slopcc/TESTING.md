@@ -19,13 +19,22 @@ once more in `make system-check`, with all seeds.
 | B | `slopcc-fuzz`, `slopcc-parse-fuzz`, `slopcc-sema-fuzz` | the same sources as seeds; they also pass without them, with fewer seeds | slopcc's repository |
 | B | `slopcc-packages`, `slopcc-packages-test` | `scripts/make-slopcc-packages.py`, `spam/recipes/`, `slophello.c` | slopcc's repository |
 | B | `slopcc-libc-stage2`; `slopcc-opt-suites`, the two stage 2 jobs and `slopcc-stage2-suites-check` | the slopcc build in that checkout; the suites they run | slopcc's repository |
-| C | `slopcc-libc`, `slopcc-libc-test`, `slopcc-libc-compare`, `slopcc-libc-compare-test`, `slopcc-build-check-test`, `slopcc-pinned-test`, `slopcc-libc-repro`, `slopcc-libc-opt`, `slopcc-slopsh-opt-test`, `slopcc-components-test` and `-ubsan-test` with every `*-slopcc` host suite, every `run-test-*-slopcc`, `run-test-slopcc-package`, `slopsh-spam-path-test`, `slopsh-left-out-test` | the components, their suites and images, and one slopcc | this repository, with a pinned `slopcc` package |
+| C | `slopcc-libc`, `slopcc-libc-test`, `slopcc-libc-compare`, `slopcc-libc-compare-test`, `slopcc-build-check-test`, `slopcc-pinned-test`, `recipe-compiler-test`, `slopcc-libc-repro`, `slopcc-libc-opt`, `slopcc-slopsh-opt-test`, `slopcc-components-test` and `-ubsan-test` with every `*-slopcc` host suite, every `run-test-*-slopcc`, `run-test-slopcc-package`, `slopsh-spam-path-test`, `slopsh-left-out-test` | the components, their suites and images, and one slopcc | this repository, with a pinned `slopcc` package |
 
 The rules of group C, and of `slopcc-libc-stage2`, are in `slopcc-build/`, their own scripts in
 `tests/slopcc-build/`. `SLOPB_TOOLS` names the compiler they use: `make
 SLOPB_TOOLS=/path/to/slopcc-package/bin slopcc-components-test`. `slopcc/` and `tests/slopcc/`
 have the rest.
 
+- `make recipe-compiler-test` (part of `make check`; D-277,
+  `tests/slopcc-build/recipe_compiler_test.py`) — the recipe of every component that builds with
+  `slopcc`, as its release has it. With a local repository that has only stand-ins for 0.1.0 and
+  0.1.1, `spam build` must refuse it before anything is fetched or run. With the package of `make
+  slopcc-packages` and a stand-in for 0.2.0 beside them SPAM must take that package, and `slopsh`
+  must build the recipe with the files that SPAM unpacked. A recipe without the limit must get
+  0.1.1, so the test can fail. `spam
+  build` runs without its sandbox here. About 5 s. As root only the build of the recipes is
+  tested, because `spam build` refuses root.
 - `make slopcc-pinned-test` (part of `make check`; D-253,
   `tests/slopcc-build/pinned_test.py`) — group C with a slopcc that this tree did not build.
   In an empty build directory make gets only copies of the tools in the package that
@@ -43,7 +52,8 @@ have the rest.
 - `make run-test-slopcc`, `make run-test-slopinit-slopcc`, `make run-test-login-slopcc`,
   `make run-test-slopnet-slopcc`, `make run-test-stage6-system-slopcc` (part of `make
   run-tests`; Stage 8 #14j, D-149) — `run-test`, `run-test-slopinit`, `run-test-login`,
-  `run-test-slopnet` and `run-test-stage6-system` on images made by the same scripts from
+  `run-test-slopnet` and `run-test-stage6-system` on images made by the same scripts
+  (for slopnet an image of `make-slopinit-initramfs.sh` with the same units, slopnet-001) from
   the slopcc-built programs in `build/slop/bin`. They run after
   every default-build suite of `make run-tests` (D-149 choice 11), so a slopcc failure
   cannot hide a GCC result.
@@ -63,8 +73,16 @@ have the rest.
   tools end with one zero byte more than stage 2's, so a recipe that copies them fails;
   one that does is built too and must be told apart. Last, `slopcc` is installed and its
   `cc` builds a C program (slopcc-001): it runs, nothing else is left behind, and it is
-  byte for byte what the installed `slopcc` and `slopld` make. 57 checks. It has no
-  default-build twin (`NO_TWIN` in `run-test-images-test.py`).
+  byte for byte what the installed `slopcc` and `slopld` make. Then the same files are
+  published as two packages, `sloplibc` and a `slopcc` 0.2.0 that needs it (D-261): `sloplibc` is
+  refused beside the old `slopcc`, a recipe builds with `cc` in the sandbox, and after an upgrade
+  and after the rollback `cc` gives the same program. A recipe
+  that asks for `slopcc@>=0.1.2,<0.2.0` still builds with the older one (D-277). The same follows
+  with the package that `sloplibc`'s own repository prepares, whose library GCC compiled: a recipe with `cc` and one
+  with the paths of D-261's step 3 must give the `slophello` that the same compiler and library
+  give outside, after the upgrade `cc` must link the new library, and after the rollback the old
+  one. All of these programs run. 105 checks. It has no default-build twin (`NO_TWIN` in
+  `run-test-images-test.py`).
 - `make slopcc-packages-test` (part of `make check`; issue #402,
   `tests/slopcc/slopcc_packages_test.py`) — builds a synthetic prepared tree with
   `scripts/make-slopcc-packages.py`, requires `--verify` to accept it, plants 14 defects
@@ -73,7 +91,8 @@ have the rest.
   missing `SHA256SUMS`), requires verification to fail naming the path and to pass after
   restoration, and runs `make slopcc-packages` on synthetic trees with the stamp rule
   suppressed for missing and changed payloads, an unexpected path, a wrong mode, and a
-  tree that is a symbolic link or not readable by others. 42 checks.
+  tree that is a symbolic link or not readable by others. With stand-ins for the tools it
+  requires that a `slophello` whose audit failed is made again. 45 checks.
 - `make slopcc-test`, `make slopcc-diff`, `make slopcc-fuzz` (all part of `make check`;
   Stage 8 #14a, docs/slopcc/README.md §6) — the slopcc preprocessor. `slopcc-test` runs every
   `tests/slopcc/cases/*.c.in` and `*.S` (assembly source, D-214) through `slopcc -E` and its UBSan trap build
@@ -352,7 +371,11 @@ have the rest.
   for byte those of the separate commands, pass the ELF audit and run. `-c`, compile,
   assembly and link errors, missing and broken tools, unknown options, usage errors and
   outputs that are inputs: exact status, messages, and the files there afterwards, so a
-  leftover file fails. Then the build tree's own `cc`.
+  leftover file fails. Then the C library in a package of its own (D-261): found in the
+  profile and beside the package with the same result, in that order; not used when `cc`'s own
+  package has a library or a part of one, or when others can write to the directory, its `lib/` or
+  its `include/`; and a note when there is none, or that names the directory not used and why.
+  Then the build tree's own `cc`.
 - `make slopld-test`, `make slopld-diff`, `make sloparc-test`, `make slopld-fuzz` (all
   part of `make check`; Stage 8 #14h, D-141, docs/slopcc/README.md §12) — the static
   linker `slopld` and the archiver `sloparc`. `slopld-test` runs the hand-written cases
@@ -477,8 +500,9 @@ have the rest.
   2026-12-19, D-149 choice 1) — every component's host suite run unchanged on the slopcc-built programs, with `BUILD=build/slop-run` (its `bin/`, `lib/`
   and `obj/` are links into `build/slop/`, so the suites' own files stay out of the
   checked tree), one target each:
-  `slophello-test-slopcc`, `slopfetch-test-slopcc`, `thread-fault-test-slopcc`,
-  `slopbox-test-slopcc`, `slopsh-test-slopcc`, `sloplog-test-slopcc`, `slopinit-test-slopcc`, `logfwd-test-slopcc`,
+  `slophello-test-slopcc`, `thread-fault-test-slopcc`,
+  `slopbox-test-slopcc`, `slopsh-test-slopcc`, `sloplogd-test-slopcc`,
+  `sloplog-test-slopcc`, `journal-chain-test-slopcc`, `slopinit-test-slopcc`, `slopctl-test-slopcc`, `logfwd-test-slopcc`,
   `journal-fuzz-slopcc`, `slopcrypto-test-slopcc`, `slopuser-test-slopcc`,
   `slopuser-auth-test-slopcc`, `passwd-test-slopcc`, `slopnet-test-slopcc`,
   `slopnet-unit-slopcc`, `slopnet-fuzz-slopcc`, `resolv-unit-slopcc`,
@@ -545,7 +569,7 @@ have the rest.
   the same way on the slopcc build's UBSan programs, with `BUILD=build/slop-ubsan` (a
   suite and its UBSan twin may use the same work files), one target each:
   `ubsan-trap-slopcc`, `libc-test-ubsan-slopcc`, `malloc-debug-ubsan-slopcc`,
-  `sloplog-test-ubsan-slopcc`, `slopbox-test-ubsan-slopcc`, `slopsh-test-ubsan-slopcc`,
+  `slopctl-test-ubsan-slopcc`, `sloplogd-test-ubsan-slopcc`, `journal-chain-test-ubsan-slopcc`, `slopbox-test-ubsan-slopcc`, `slopsh-test-ubsan-slopcc`,
   `slopuser-test-ubsan-slopcc`, `passwd-test-ubsan-slopcc`,
   `slopuser-auth-test-ubsan-slopcc`, `slopcrypto-test-ubsan-slopcc`,
   `journal-fuzz-ubsan-slopcc`, `slopgfx-test-ubsan-slopcc`, `slopsh-fuzz-ubsan-slopcc`,
