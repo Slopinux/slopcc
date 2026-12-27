@@ -46,6 +46,15 @@ have the rest.
 
 ## The suites
 
+- `make repository-test` (part of `make check`; `tests/slopcc/repository_test.py`) — the rules in
+  `settings.mk`, in a copy of this repository. It makes the release. Then `SLOPCC_VERSION`, given in
+  three ways, must not change it, and another `RELEASE_VERSION`, or packages made with another version,
+  must be refused (Slopinux/slopinux#552). Each of six newer build rules must make the tools of the
+  release again. The copy of `sloplibc` must follow a newer SDK, and `make clean` must delete it. About
+  35 s. Not as root, because `spam package` refuses root.
+- `make repository-library-test` (part of `make system-check`) — a `sloplibc.lock` with the `sloplibc`
+  of the checkout of Slopinux/slopinux: then exactly its files must be in `sloplibc/`, and `slopas` must
+  link the library made from them, not the SDK's. About 5 s.
 - `make run-test-libc-slopcc`, `make run-test-libc-slopcc-debug` (Stage 8 #14i, D-145)
   — the same inside QEMU for the libc-test built by slopcc, slopas, sloparc and slopld
   (`make slopcc-libc`), default and debug allocator, also with `QEMU_SMP=2`.
