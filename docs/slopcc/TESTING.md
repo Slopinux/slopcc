@@ -8,9 +8,15 @@ STATUS.md for a result from before 2026-12-22 mean [STATUS-ARCHIVE.md](https://g
 Groups A and B run in this repository, group C in Slopinux/slopinux (D-253, D-255,
 [phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)). Group A
 is `make check`, and group B `make system-check`, `make system-stage2` and `make system-stage2-opt`, in
-a checkout of Slopinux/slopinux at the commit in `slopinux.commit` (`settings.mk`). The three fuzzers
-and the two `slopcc-packages` suites, which need little of the rest, run in `make check`; the fuzzers
-once more in `make system-check`, with all seeds.
+a checkout of Slopinux/slopinux at the commit in `slopinux.commit` (`settings.mk`). Exceptions:
+
+- The three fuzzers and `slopcc-packages-test`, which need little of the rest, run in `make check`; the
+  fuzzers once more in `make system-check`, with all seeds.
+- `slopcc-packages` runs in `make release`.
+- `slopcc-stage-ir` runs in `make system-check`, because only `slopcc-libc-stage2` needs it.
+
+The descriptions below are older than the move. For a suite of group B, "part of `make check`" is true
+in Slopinux/slopinux; here it runs in `make system-check`.
 
 | Group | Suites | Needs | Where |
 |---|---|---|---|
