@@ -7235,7 +7235,7 @@ lists of objects, in link order, are filled in. The versions are in
 
 ### The test
 
-`make run-test-slopcc-package` (in `make run-tests`) boots an image whose `/bin` holds
+`make run-test-slopcc-package` (in `make run-tests` of Slopinux/slopinux) boots an image whose `/bin` holds
 `spam`, slopsh and slopbox and no compiler. As an ordinary user it:
 
 1. signs the three prepared trees with a test key, makes a repository and publishes only
@@ -7268,9 +7268,9 @@ The guest has QEMU's default 256 MiB of memory.
 
 ### Not done in 14n
 
-- Publishing: a key holder does it (326.b). `slopcc` 0.1.0 and 0.1.1 are in the live
-  `dev` repository ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)); `slopcc-bootstrap` is not. 0.1.2, the
-  version made here, is not published yet.
+- Publishing: a key holder does it (326.b). `slopcc` 0.1.0, 0.1.1 and 0.1.2 and
+  `slopcc-bootstrap` 0.1.0 are in the live `dev` repository
+  ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)).
 - `slopcc` does not link (`cc` does, §21), and recipes cannot find it by name (D-219, 322.a).
 
 ## 21. The command `cc`
