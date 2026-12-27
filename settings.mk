@@ -31,6 +31,10 @@ CC_ROOT_FILES += $(LIBDIR)/libsloplibc.a
 
 UBSAN_PROGRAMS := slopcc-ubsan slopas-ubsan slopld-ubsan sloparc-ubsan cc-ubsan
 
+# The programs of a release are those of stage 2, so RELEASE_PROGRAMS is empty, from which
+# sdk/component.mk takes the ordinary programs that repro-check builds a second time.
+override REPRO_FILES := $(patsubst %-ubsan,bin/%,$(UBSAN_PROGRAMS)) $(UBSAN_PROGRAMS:%=bin/%)
+
 $(eval $(call BOOT_TEST,slopcc,tests/slopcc/boot.sl,slopcc slopas slopld sloparc cc))
 
 # A release is two packages of stage 2's tools, slopcc and slopcc-bootstrap, as
@@ -108,13 +112,16 @@ system:
 	@cp -p scripts/slopcc-stage2.mk scripts/count-insns.sh scripts/qemu-insn-count.c \
 	    scripts/make-slopcc-packages.py build/slopinux/scripts/
 
-# The three fuzzers also run in make check, with fewer sources to change.
+# The three fuzzers also run in make check, with fewer sources to change. The last suite builds
+# the recipe with the starting package in spam's sandbox and compares it with the package, so a
+# recipe that no longer gives the released files is noticed before a release.
 system-check: system repository-library-test $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopas \
               $(BUILD)/.audit-slopld $(BUILD)/.audit-sloparc
 	+@SLOPCC_TOOLS=$(BIN) $(SYSTEM_MAKE) slopcc-fuzz slopcc-parse-fuzz slopcc-sema-fuzz \
 	    $(SLOPCC_SYSTEM_SUITES) slopcc-libc-stage2
 	+@SLOPCC_TOOLS=$(BIN) $(SYSTEM_MAKE) slopcc-opt-suites \
 	    SLOPCC_OPT_SUITES="$(filter $(SLOPCC_SYSTEM_SUITES),$(SLOPCC_ALL_OPT_SUITES))"
+	+@$(SYSTEM_MAKE) run-test-slopcc-package
 	@echo "system-check: PASS"
 
 # All suites of slopcc again on the slopcc that it compiled itself, without and with -O1.

@@ -92,6 +92,9 @@ have the rest.
   give outside, after the upgrade `cc` must link the new library, and after the rollback the old
   one. All of these programs run. 105 checks. It has no default-build twin (`NO_TWIN` in
   `run-test-images-test.py`).
+  In slopcc's own repository `make system-check` runs it too, with the recipe and the packages of that
+  tree: Slopinux/slopinux takes them from a release that is pinned there, and so notices a wrong recipe
+  only after it is published. About 1 minute.
 - `make slopcc-packages-test` (part of `make check`; issue #402,
   `tests/slopcc/slopcc_packages_test.py`) — builds a synthetic prepared tree with
   `scripts/make-slopcc-packages.py`, requires `--verify` to accept it, plants 14 defects
