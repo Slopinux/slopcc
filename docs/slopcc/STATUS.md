@@ -1,7 +1,7 @@
 # slopcc status
 
 Only verified facts, current state only: replace outdated text, do not add a log
-(AGENTS.md §2). Older evidence: [STATUS-ARCHIVE.md](../STATUS-ARCHIVE.md).
+(AGENTS.md §2). Older evidence: [STATUS-ARCHIVE.md](https://github.com/Slopinux/slopinux/blob/main/docs/STATUS-ARCHIVE.md).
 
 ## In progress
 
@@ -58,8 +58,8 @@ Stage 8 #14a to #14n are merged ([README.md](README.md) §2, §7).
    D-149, D-150 and D-151.
 3. Release 0.1.2, in the channel `dev` first. Twelve programs, from `slopbox` to `stage10-install`, can
    only be released after it, because their recipes ask for it (D-277).
-4. Move to its own repository ([the steps](../DECENTRALIZATION.md#moving-a-component), D-253,
+4. Move to its own repository ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component), D-253,
    D-255). Before its files are removed here, the pinned package for `slopcc-build/` must be
-   built ([phase 3C](../DECENTRALIZATION.md)).
+   built ([phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)).
 5. Take the C library out of the `slopcc` package, in the order of D-261 in
-   [DECISIONS.md](../DECISIONS.md). `cc` already finds it in a package `sloplibc`.
+   [DECISIONS.md](https://github.com/Slopinux/slopinux/blob/main/docs/DECISIONS.md). `cc` already finds it in a package `sloplibc`.

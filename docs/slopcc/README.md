@@ -7231,7 +7231,7 @@ fixed parts are in `spam/recipes/`; the version, the checksum of the source arch
 lists of objects, in link order, are filled in. The versions are in
 `make-slopcc-packages.py`, which writes packages and recipes with the functions of
 `scripts/release.py` (D-241). How a key holder publishes the packages is in
-[LIVE-REPO.md](../spam/LIVE-REPO.md).
+[LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md).
 
 ### The test
 
@@ -7269,7 +7269,7 @@ The guest has QEMU's default 256 MiB of memory.
 ### Not done in 14n
 
 - Publishing: a key holder does it (326.b). `slopcc` 0.1.0 and 0.1.1 are in the live
-  `dev` repository ([LIVE-REPO.md](../spam/LIVE-REPO.md)); `slopcc-bootstrap` is not. 0.1.2, the
+  `dev` repository ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)); `slopcc-bootstrap` is not. 0.1.2, the
   version made here, is not published yet.
 - `slopcc` does not link (`cc` does, §21), and recipes cannot find it by name (D-219, 322.a).
 
