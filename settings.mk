@@ -71,6 +71,19 @@ release: slopcc-packages sloplibc-copy-test
 	    --previous build/previous/slopcc
 	@$(PYTHON) $(SDK)/release.py try build/release/slopcc-bootstrap $(SDK)/bin/spam
 
+# The rules above, in a copy of this repository.
+.PHONY: repository-test repository-library-test
+CHECK_TARGETS += repository-test
+repository-test: sdk/component.mk
+	@BUILD="$(BUILD)" MAKE="$(MAKE_COMMAND)" CC="$(CC)" LD="$(LD)" PYTHON="$(PYTHON)" \
+	    $(PYTHON) -B tests/slopcc/repository_test.py
+
+# A sloplibc.lock, with the sloplibc of Slopinux/slopinux: the SDK does not have its vars.mk and
+# library.mk.
+repository-library-test: system
+	@BUILD="$(BUILD)" MAKE="$(MAKE_COMMAND)" CC="$(CC)" LD="$(LD)" PYTHON="$(PYTHON)" \
+	    $(PYTHON) -B tests/slopcc/repository_test.py build/slopinux/sloplibc
+
 # The suites that compile all of Slopinux (D-253, D-255) run in a checkout of
 # Slopinux/slopinux in build/slopinux, in which this repository's files replace its own.
 # slopinux.commit is one line: the full ID of a commit there, by which git checks what it
@@ -96,8 +109,8 @@ system:
 	    scripts/make-slopcc-packages.py build/slopinux/scripts/
 
 # The three fuzzers also run in make check, with fewer sources to change.
-system-check: system $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopas $(BUILD)/.audit-slopld \
-              $(BUILD)/.audit-sloparc
+system-check: system repository-library-test $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopas \
+              $(BUILD)/.audit-slopld $(BUILD)/.audit-sloparc
 	+@SLOPCC_TOOLS=$(BIN) $(SYSTEM_MAKE) slopcc-fuzz slopcc-parse-fuzz slopcc-sema-fuzz \
 	    $(SLOPCC_SYSTEM_SUITES) slopcc-libc-stage2
 	+@SLOPCC_TOOLS=$(BIN) $(SYSTEM_MAKE) slopcc-opt-suites \
