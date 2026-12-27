@@ -56,10 +56,11 @@ Stage 8 #14a to #14n are merged ([README.md](README.md) §2, §7).
 1. Owner acceptance of 14k, 14l, 14m and 14n (D-150, D-151, D-152, D-219).
 2. Choices marked "awaiting the owners" in D-095, D-111, D-113, D-140, D-142 to D-145,
    D-149, D-150 and D-151.
-3. Release 0.1.2, in the channel `dev` first. Twelve programs, from `slopbox` to `stage10-install`, can
-   only be released after it, because their recipes ask for it (D-277).
-4. Move to its own repository ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component), D-253,
-   D-255). Before its files are removed here, the pinned package for `slopcc-build/` must be
-   built ([phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)).
+3. Publish 0.1.2, and `slopcc-bootstrap` 0.1.0 with it, in the channel `dev` (an owner; the tag `v0.1.2`
+   is set). Twelve programs, from `slopbox` to `stage10-install`, can only be released after it,
+   because their recipes ask for it (D-277).
+4. In Slopinux/slopinux, build the pinned package for `slopcc-build/`. Until then that repository keeps a
+   copy of these files, which nobody edits
+   ([phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md), D-253, D-255).
 5. Take the C library out of the `slopcc` package, in the order of D-261 in
    [DECISIONS.md](https://github.com/Slopinux/slopinux/blob/main/docs/DECISIONS.md). `cc` already finds it in a package `sloplibc`.

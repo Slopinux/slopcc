@@ -3,28 +3,29 @@
 Shared rules, deadlines and quality gates: [TESTING.md](https://github.com/Slopinux/slopinux/blob/main/docs/TESTING.md). Statements that cite
 STATUS.md for a result from before 2026-12-22 mean [STATUS-ARCHIVE.md](https://github.com/Slopinux/slopinux/blob/main/docs/STATUS-ARCHIVE.md).
 
-## Where each suite runs after the move
+## Where each suite runs
 
-`slopcc/` moves to its own repository (D-253, D-255, [phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)). Until
-then every suite runs here. There, group A is `make check`, and group B `make system-check`,
-`make system-stage2` and `make system-stage2-opt`, in a checkout of this repository at the commit
-in `slopinux.commit` (`slopcc/repository/settings.mk`). The three fuzzers and the two
-`slopcc-packages` suites, which need little of the rest, run in `make check` there; the fuzzers
+Groups A and B run in this repository, group C in Slopinux/slopinux (D-253, D-255,
+[phase 3C](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md)). Group A
+is `make check`, and group B `make system-check`, `make system-stage2` and `make system-stage2-opt`, in
+a checkout of Slopinux/slopinux at the commit in `slopinux.commit` (`settings.mk`). The three fuzzers
+and the two `slopcc-packages` suites, which need little of the rest, run in `make check`; the fuzzers
 once more in `make system-check`, with all seeds.
 
-| Group | Suites | Needs | After the move |
+| Group | Suites | Needs | Where |
 |---|---|---|---|
-| A | `slopcc-test`, `slopcc-parse-test`, `slopcc-sema-test`, `slopcc-sema-diff`, `slopcc-run-test`, `slopcc-codegen-test`, `slopcc-codegen-fuzz` and `-opt`, `slopcc-float-consts`, `slopcc-abi-matrix`, `slopas-test`, `slopas-fuzz`, `slopld-test`, `slopld-fuzz`, `slopcc-cc-test`, `slopcc-ubsan-test`, `slopcc-ubsan-fuzz`, `slopcc-opt-test`, `slopcc-opt-gain`, `qemu-insn-count-test`, `slopcc-stage2`, `slopcc-stage3`, `slopcc-selfhost`, `slopcc-selfhost-compare-test`, `slopcc-stage-ir`, `slopcc-limits-test` | the SDK, with `sloplibc`'s source | slopcc's repository |
-| B | `slopcc-diff`, `slopcc-parse`, `slopcc-sema`, `slopcc-codegen-sources`, `slopcc-ubsan-sources`, `slopas-diff`, `slopld-diff`, `sloparc-test`, `slopcc-libc-math`, `slopcc-ubsan-libc` | the components' sources, build rules and GCC-built files, as test input: a checkout of this repository at a pinned commit | slopcc's repository |
-| B | `slopcc-fuzz`, `slopcc-parse-fuzz`, `slopcc-sema-fuzz` | the same sources as seeds; they also pass without them, with fewer seeds | slopcc's repository |
-| B | `slopcc-packages`, `slopcc-packages-test` | `scripts/make-slopcc-packages.py`, `spam/recipes/`, `slophello.c` | slopcc's repository |
-| B | `slopcc-libc-stage2`; `slopcc-opt-suites`, the two stage 2 jobs and `slopcc-stage2-suites-check` | the slopcc build in that checkout; the suites they run | slopcc's repository |
-| C | `slopcc-libc`, `slopcc-libc-test`, `slopcc-libc-compare`, `slopcc-libc-compare-test`, `slopcc-build-check-test`, `slopcc-pinned-test`, `recipe-compiler-test`, `slopcc-libc-repro`, `slopcc-libc-opt`, `slopcc-slopsh-opt-test`, `slopcc-components-test` and `-ubsan-test` with every `*-slopcc` host suite, every `run-test-*-slopcc`, `run-test-slopcc-package`, `slopsh-spam-path-test`, `slopsh-left-out-test` | the components, their suites and images, and one slopcc | this repository, with a pinned `slopcc` package |
+| A | `slopcc-test`, `slopcc-parse-test`, `slopcc-sema-test`, `slopcc-sema-diff`, `slopcc-run-test`, `slopcc-codegen-test`, `slopcc-codegen-fuzz` and `-opt`, `slopcc-float-consts`, `slopcc-abi-matrix`, `slopas-test`, `slopas-fuzz`, `slopld-test`, `slopld-fuzz`, `slopcc-cc-test`, `slopcc-ubsan-test`, `slopcc-ubsan-fuzz`, `slopcc-opt-test`, `slopcc-opt-gain`, `qemu-insn-count-test`, `slopcc-stage2`, `slopcc-stage3`, `slopcc-selfhost`, `slopcc-selfhost-compare-test`, `slopcc-stage-ir`, `slopcc-limits-test` | the SDK, with `sloplibc`'s source | here |
+| B | `slopcc-diff`, `slopcc-parse`, `slopcc-sema`, `slopcc-codegen-sources`, `slopcc-ubsan-sources`, `slopas-diff`, `slopld-diff`, `sloparc-test`, `slopcc-libc-math`, `slopcc-ubsan-libc` | the components' sources, build rules and GCC-built files, as test input: a checkout of Slopinux/slopinux at a pinned commit | here |
+| B | `slopcc-fuzz`, `slopcc-parse-fuzz`, `slopcc-sema-fuzz` | the same sources as seeds; they also pass without them, with fewer seeds | here |
+| B | `slopcc-packages`, `slopcc-packages-test` | `scripts/make-slopcc-packages.py`, `spam/recipes/`, `slophello.c` | here |
+| B | `slopcc-libc-stage2`; `slopcc-opt-suites`, the two stage 2 jobs and `slopcc-stage2-suites-check` | the slopcc build in that checkout; the suites they run | here |
+| C | `slopcc-libc`, `slopcc-libc-test`, `slopcc-libc-compare`, `slopcc-libc-compare-test`, `slopcc-build-check-test`, `slopcc-pinned-test`, `recipe-compiler-test`, `slopcc-libc-repro`, `slopcc-libc-opt`, `slopcc-slopsh-opt-test`, `slopcc-components-test` and `-ubsan-test` with every `*-slopcc` host suite, every `run-test-*-slopcc`, `run-test-slopcc-package`, `slopsh-spam-path-test`, `slopsh-left-out-test` | the components, their suites and images, and one slopcc | Slopinux/slopinux, with a pinned `slopcc` package once there is one there |
 
-The rules of group C, and of `slopcc-libc-stage2`, are in `slopcc-build/`, their own scripts in
-`tests/slopcc-build/`. `SLOPB_TOOLS` names the compiler they use: `make
+The rules of group C, and of `slopcc-libc-stage2`, are in `slopcc-build/` there, their own scripts in
+`tests/slopcc-build/`. Where this document describes a suite of group C, "this tree" and `make check`
+mean those of Slopinux/slopinux. `SLOPB_TOOLS` names the compiler they use: `make
 SLOPB_TOOLS=/path/to/slopcc-package/bin slopcc-components-test`. `slopcc/` and `tests/slopcc/`
-have the rest.
+here have the rest.
 
 - `make recipe-compiler-test` (part of `make check`; D-277,
   `tests/slopcc-build/recipe_compiler_test.py`) — the recipe of every component that builds with
