@@ -154,7 +154,7 @@ slopcc-test: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan
 	@BUILD="$(BUILD)" CC="$(CC)" CFLAGS="$(CFLAGS)" $(PYTHON) tests/slopcc/test_slopcc.py
 
 slopcc-diff: $(BUILD)/.audit-slopcc
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/diff_gcc.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/diff_gcc.py
 
 slopcc-fuzz: $(BUILD)/.audit-slopcc-pp-fuzz $(BUILD)/.audit-slopcc
 	@mkdir -p $(BUILD)/test/slopcc/fuzz
@@ -169,7 +169,7 @@ slopcc-parse-test: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan
 	@BUILD="$(BUILD)" $(PYTHON) tests/slopcc/test_parse.py
 
 slopcc-parse: $(BUILD)/.audit-slopcc
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/parse_sources.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/parse_sources.py
 
 # slopcc semantic analysis (14c, D-113): analysed-tree cases and constraint cases on
 # slopcc and slopcc-ubsan.
@@ -179,7 +179,7 @@ slopcc-sema-test: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan
 # Every C source of every component and test program analysed with its build's
 # options; layouts, enumerators and declared types checked by $(CC); wrong programs.
 slopcc-sema: $(BUILD)/.audit-slopcc
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/sema_sources.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/sema_sources.py
 
 # Generated probe programs: expression types, constant values and layouts against $(CC).
 slopcc-sema-diff: $(BUILD)/.audit-slopcc
@@ -198,7 +198,7 @@ slopcc-sema-fuzz: $(BUILD)/.audit-slopcc-sema-fuzz
 # slopcc -S over every real C source: compiled and assembled, or refused by reason; and
 # slopcc -c, whose object must be slopas's of that assembly.
 slopcc-codegen-sources: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan $(BUILD)/.audit-slopas
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/codegen_sources.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/codegen_sources.py
 
 # The IR dumps, every refusal of the border, the driver's output handling and the
 # limits, on slopcc and slopcc-ubsan.
@@ -306,7 +306,7 @@ slopcc-ubsan-test: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan $(SLOPLIB
 # 14k: every real C source compiled by slopcc with and without UBSAN_FLAGS, both
 # assembled by GNU as; prints the size cost of the checks.
 slopcc-ubsan-sources: $(BUILD)/.audit-slopcc $(BUILD)/.audit-slopcc-ubsan
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" UBSAN_FLAGS="$(UBSAN_FLAGS)" \
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" UBSAN_FLAGS="$(UBSAN_FLAGS)" \
 	    $(PYTHON) tests/slopcc/ubsan_sources.py
 
 # 14k: libc-test's UBSan build compiled by slopcc, linked against GCC's UBSan sloplibc
@@ -464,7 +464,7 @@ slopcc-packages: $(SLOPCC_PACKAGES)/SHA256SUMS
 # Regression test for #402: the prepared-tree verifier must reject missing or changed
 # payloads, unexpected paths and wrong modes, and pass again when they are restored.
 slopcc-packages-test:
-	@PYTHONPATH=$(SCRIPTS) BUILD="$(BUILD)" PYTHON="$(PYTHON)" MAKE="$(MAKE)" \
+	@PYTHONPATH=$(SCRIPTS) BUILD="$(BUILD)" PYTHON="$(PYTHON)" MAKE="$(MAKE_COMMAND)" \
 	    $(PYTHON) tests/slopcc/slopcc_packages_test.py
 
 # The comparison of slopcc-selfhost against planted differences in copies of the -O0
@@ -498,7 +498,7 @@ slopcc-opt-gain: slopcc-stage2 $(QEMU_INSN_COUNT) $(BUILD)/.audit-slopcc $(BUILD
 # started by the test would build the same files beside this one (make -j check).
 slopld-diff: all $(PROBE) \
              $(sort $(filter $(BUILD)/.audit-%,$(foreach v,$(filter %_AUDIT %_AUDITS,$(.VARIABLES)),$($(v)))))
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/ld_diff.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/ld_diff.py
 
 # slopld (14h, D-141): the cases of tests/slopcc/ld/ with exact results (each relocation
 # type at its limits, layout, map, symbol rules, archives, what is refused), malformed
@@ -530,7 +530,7 @@ SLOPARC_LIBS := $(SLOPLIBC_LIB) $(SLOPLIBC_DEBUG_LIB) $(SLOPLIBC_UBSAN_LIB) \
                 $(SLOPAUTH_LIB) $(SLOPAUTH_UBSAN_LIB)
 sloparc-test: $(BUILD)/.audit-sloparc $(BUILD)/.audit-sloparc-ubsan $(BUILD)/.audit-slopld \
               $(SLOPARC_LIBS)
-	@BUILD="$(BUILD)" AR="$(AR)" MAKE="$(MAKE)" SLOPARC_LIBS="$(SLOPARC_LIBS)" \
+	@BUILD="$(BUILD)" AR="$(AR)" MAKE="$(MAKE_COMMAND)" SLOPARC_LIBS="$(SLOPARC_LIBS)" \
 	    $(PYTHON) tests/slopcc/test_arc.py
 
 # 14m: "stage 2 passes every slopcc test" (D-152 choices 6, 7 and 12, README §19). Every
@@ -611,7 +611,7 @@ slopas-test: $(SLOPAS_AUDITS)
 # C source of every audited binary ($(CC) -S with its real options), sloplibc's .S files
 # and the code generator's run-test programs (docs/slopcc/README.md §11).
 slopas-diff: $(SLOPAS_AUDITS) $(BUILD)/.audit-slopcc
-	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE)" $(PYTHON) tests/slopcc/slopas_diff.py
+	@BUILD="$(BUILD)" CC="$(CC)" MAKE="$(MAKE_COMMAND)" $(PYTHON) tests/slopcc/slopas_diff.py
 
 # slopas: grammar-directed programs from the instruction table compared with GNU as, then
 # generated, mutated and garbage inputs through the UBSan build (docs/slopcc/README.md §11).
