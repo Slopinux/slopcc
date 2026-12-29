@@ -3,7 +3,7 @@
 # puts it together and `spam package` signs it.
 [package]
 name = "slopcc-bootstrap"
-version = "0.1.0"
+version = "0.1.1"
 description = "The compiler that builds the slopcc package: slopcc, slopas, slopld and sloparc, compiled by slopcc"
 license = "MIT"
 maintainer = "The Slopinux contributors"
