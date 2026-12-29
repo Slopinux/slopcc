@@ -29,6 +29,9 @@ endif
 # build/bin/cc looks for the library beside its own directory.
 CC_ROOT_FILES += $(LIBDIR)/libsloplibc.a
 
+# The fuzzers include headers of slopcc/ by name, as rules.mk compiles them.
+analyze: private CFLAGS += -Islopcc
+
 UBSAN_PROGRAMS := slopcc-ubsan slopas-ubsan slopld-ubsan sloparc-ubsan cc-ubsan
 
 # The programs of a release are those of stage 2, so RELEASE_PROGRAMS is empty, from which
