@@ -96,6 +96,10 @@ repository-library-test: system
 # slopinux.commit is one line: the full ID of a commit there, by which git checks what it
 # fetches, and the address. The user's global git settings may not turn that into
 # another one. The + of the recipes below shares the jobs of make -j.
+# PACKAGE_SUITE is one file of a later commit there. At slopinux.commit that suite has the versions of
+# the two packages written in it, and the later one reads them from the packages. The rest of that
+# commit cannot be used here: it removed slopcc/ and its suites (D-278).
+PACKAGE_SUITE := 67074477ca39b42225e42ccc45fc9b1862d15b47 tests/spam/slopcc-package.rs
 SYSTEM_MAKE = $(MAKE) --no-print-directory -C build/slopinux BUILD=$(CURDIR)/build/slopinux/build
 .PHONY: system system-check system-stage2 system-stage2-opt
 system:
@@ -106,7 +110,10 @@ system:
 	cd build/slopinux; \
 	git cat-file -e "$$commit^{commit}" 2>/dev/null || \
 	    git fetch --quiet --depth 1 "$$url" "$$commit"; \
-	git checkout --quiet --force --detach "$$commit"
+	git checkout --quiet --force --detach "$$commit"; \
+	set -- $(PACKAGE_SUITE); \
+	git cat-file -e "$$1^{commit}" 2>/dev/null || git fetch --quiet --depth 1 "$$url" "$$1"; \
+	git checkout --quiet "$$1" -- "$$2"
 	@rm -rf build/slopinux/slopcc build/slopinux/tests/slopcc \
 	    build/slopinux/spam/recipes/slopcc build/slopinux/spam/recipes/slopcc-bootstrap
 	@cp -pR slopcc build/slopinux/
