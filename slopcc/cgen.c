@@ -607,9 +607,11 @@ static void pass(struct cg *g)
 /*
  * Generates the translation unit analysed by cc_sema(): assembly text, or with dump_ir
  * the IR as text, handed to flush(ctx, data, len) in pieces built in `out`. 0, or -1
- * after errors (reported, nothing written) or a failed flush.
+ * after errors (reported, nothing written) or a failed flush. With `count`, static data
+ * larger than its limit is an error.
  */
-int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt, struct cc_buf *out,
+int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt,
+               struct cc_static *count, struct cc_buf *out,
                int (*flush)(void *ctx, const char *data, size_t len), void *ctx)
 {
     struct cg *g = salloc(s, sizeof *g);
@@ -624,12 +626,19 @@ int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt, str
     g->dump_ir = dump_ir;
     g->sanitize = sanitize;
     g->opt = opt;
+    g->count = count;
     g->out = out;
     g->flush = flush;
     g->ctx = ctx;
     g->section = -1;
     collect_aligns(s);
     pass(g);
+    if (!g->errors && count != NULL && count->total > count->limit && count->largest != NULL)
+        cg_error(g, count->largest->file, count->largest->line, "the static data of this file "
+                 "is too large: %llu bytes, and with its code it has at most %llu; the largest "
+                 "object is '%s' with %llu bytes", (unsigned long long)count->total,
+                 (unsigned long long)count->limit, data_name(count->largest),
+                 (unsigned long long)count->largest_size);
     if (g->errors || s->pp->errors != 0)
         return -1;
     /* pass 2 lowers the same tree again and takes at most what pass 1 took from the

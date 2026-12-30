@@ -601,7 +601,17 @@ int cc_dump_types(struct sema *s, struct cc_buf *out,
 #define OPT_REGALLOC 4u   /* register allocation (opromote.c, ra.c) */
 #define OPT_ALL      (OPT_FOLD | OPT_DCE | OPT_REGALLOC)
 
-int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt, struct cc_buf *out,
+/* The bytes of the objects with static storage and the string literals, checked against
+ * what the assembler takes. */
+struct cc_static {
+    uint64_t limit;              /* the most bytes, code included */
+    uint64_t total;              /* what the translation unit has, without alignment gaps */
+    const struct decl *largest;  /* the largest object, NULL without one */
+    uint64_t largest_size;
+};
+
+int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt,
+               struct cc_static *count, struct cc_buf *out,
                int (*flush)(void *ctx, const char *data, size_t len), void *ctx);
 
 #endif

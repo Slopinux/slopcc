@@ -999,6 +999,36 @@ def objects(binary, d):
        has=["frobnicate", "slopcc: %s failed (exit status 1) on the assembly of tmpl.c\n" % slopas])
     check(data(os.path.join(d, "tmpl.o")) is None, "%s -c: a refused template writes no object" % b)
 
+    # static data that slopas cannot take: slopcc says so at the object, and -S and --dump-ir,
+    # whose output has no such limit, still work
+    most = 256 * 1024 * 1024
+    fits = "the code and static data of one file have at most %d\n" % most
+    write(os.path.join(d, "large.c"),
+          "int ok;\n\nstatic char a[300000000];\n"
+          "int f(void)\n{\n    static _Thread_local double t[100000000];\n"
+          "    return (int)t[2] + a[1] + ok;\n}\n")
+    go("objects that are too large", ["-c", "large.c"], 1,
+       err="large.c:6: error: 't' is too large: 800000000 bytes, and " + fits +
+           "large.c:3: error: 'a' is too large: 300000000 bytes, and " + fits)
+    write(os.path.join(d, "sum.c"), "char x[] = \"text\";\nchar a[100000000];\n"
+                                    "char b[100000001];\nint c[25000000];\n")
+    go("objects that are too large together", ["-c", "sum.c"], 1,
+       err="sum.c:3: error: the static data of this file is too large: 300000006 bytes, and "
+           "with its code it has at most %d; the largest object is 'b' with 100000001 bytes\n"
+           % most)
+    write(os.path.join(d, "edge.c"), "\nstatic char a[%d];\nchar *f(void) { return a; }\n" % most)
+    go("static data that fits only without the code", ["-c", "edge.c"], 1,
+       has=["section .bss too large", "edge.c:2: note: the largest object of this file is here, "
+            "with %d of %d bytes of static data\n" % (most, most)])
+    for name in ("large", "sum", "edge"):
+        check(data(os.path.join(d, name + ".o")) is None,
+              "%s -c: too large static data leaves no object" % b)
+        for mode in ("-S", "--dump-ir"):
+            go("%s takes large static data" % mode, [mode, "-o", "large.out", name + ".c"], 0, err="")
+    write(os.path.join(d, "fits.c"), "static char a[%d];\nchar *f(void) { return a; }\n"
+                                     % (most - 100))
+    go("static data just below the limit", ["-c", "fits.c"], 0, err="")
+
     # outputs that cannot be written, and the file size limit, which the assembly in
     # memory meets too
     if os.path.exists("/dev/full"):

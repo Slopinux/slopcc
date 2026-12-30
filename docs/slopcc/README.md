@@ -2424,6 +2424,10 @@ buffer have tests (`slopcc-codegen-test`, `tests/slopcc/run/longnames.c.in`).
 - Code labels and generated data labels of one translation unit: 2,000,000,000 each.
 - One run of overlapping initializer pieces, and one string literal: 2^31 bytes
   (larger zero-filled objects are fine: gaps are `.zero`).
+- Static data with `-c`: 256 MiB in one file, code included, because `slopas` takes no more.
+  An object that is larger alone is an error at its line; objects that are larger together
+  are one error at the largest. If only the code makes it too much, `slopas` refuses it, and
+  a note names the largest object. `-S` and `--dump-ir` do not have this limit.
 - Offsets of a symbol operand: below 2^24 in magnitude; larger ones are computed in a
   register instead (not an error).
 - Recursion of the code generator follows the parser's limits (expression and statement
@@ -4645,7 +4649,7 @@ source). In order (`slopcc/main.c`, `slopcc/driver.c`):
 
 Status 1 with a message when slopas is missing, cannot run, fails, is killed or writes
 nothing; the output is then not touched. A refusal of slopas (only an `__asm__` template
-can cause one) names `/proc/self/fd/M:LINE`, a line of the `-S` text. `.S` and `.s` files
+or static data that leaves no room for the code can cause one, §10 "Limits") names `/proc/self/fd/M:LINE`, a line of the `-S` text. `.S` and `.s` files
 are usage errors (status 2): `slopcc -E` and slopas take those. `/proc` must be mounted.
 
 ### What runs where

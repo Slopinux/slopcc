@@ -228,7 +228,7 @@ static int write_result(struct sema *sema, struct cc_buf *out, const char *outpu
     if (mode == MODE_DUMP_TYPES)
         rc = cc_dump_types(sema, out, sink_write, &k);
     else
-        rc = cc_codegen(sema, mode == MODE_DUMP_IR, sanitize, opt, out, sink_write, &k);
+        rc = cc_codegen(sema, mode == MODE_DUMP_IR, sanitize, opt, NULL, out, sink_write, &k);
     return sink_close(&k, rc == 0 && !sema_errors(sema));
 }
 
@@ -240,17 +240,28 @@ static int write_object(struct sema *sema, struct cc_buf *out, const char *input
     static char block[65536];
     struct sink text = { "the assembly in memory", -1, 0, 0 };
     struct sink k = { output, -1, 0, 0 };
+    struct cc_static count = { DRIVER_MAX_BYTES, 0, NULL, 0 };
+    struct stat st;
     int obj, ok;
 
     text.fd = driver_memory_file();
     if (text.fd < 0)
         return 1;
-    if (cc_codegen(sema, 0, sanitize, opt, out, sink_write, &text) != 0 || sema_errors(sema)) {
+    if (cc_codegen(sema, 0, sanitize, opt, &count, out, sink_write, &text) != 0 ||
+        sema_errors(sema)) {
         (void)close(text.fd);
         return 1;
     }
     obj = driver_memory_file();
     if (obj < 0 || driver_assemble(input, text.fd, obj) < 0) {
+        /* The data alone fits. Code and data do not if slopas said so; the assembly has
+         * at least as many bytes as the code. */
+        if (obj >= 0 && count.largest != NULL && fstat(text.fd, &st) == 0 &&
+            (uint64_t)st.st_size > count.limit - count.total)
+            (void)fprintf(stderr, "%s:%u: note: the largest object of this file is here, with "
+                          "%llu of %llu bytes of static data\n", count.largest->file,
+                          count.largest->line, (unsigned long long)count.largest_size,
+                          (unsigned long long)count.total);
         (void)close(text.fd);
         if (obj >= 0)
             (void)close(obj);
