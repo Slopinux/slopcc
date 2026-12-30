@@ -3964,4 +3964,7 @@ request had taken that number.
   were run with random conditions: none of 24,882 warnings about a variable was wrong. For all
   of them slopcc and GCC agreed whether a `return` is missing. After the review of the pull request
   the random programs also have `else if`, and a `switch` over a constant, and a use that never runs
-  counts as a wrong warning too: none in 27,443 warnings for 20,000 programs.
+  counts as a wrong warning too: none in 27,443 warnings for 20,000 programs. After the second review
+  they also have a `switch` whose body is one statement without braces, or a loop or `if` with a `case`
+  inside: none in 24,375 warnings for 20,000 programs. One analysis, `reach_body()`, now says for both
+  warnings what can run.

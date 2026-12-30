@@ -123,7 +123,6 @@ static void switch_stmt(struct sema *s, struct node *n)
     s->sw = sw.outer;
     if (!is_error(sw.type)) {
         check_cases(s, &sw);
-        n->has_default = sw.dflt != NULL;
         n->matched = c->cst == CK_INT && c->cerr == CE_NONE && has_case(&sw, node_value(c));
     }
 }

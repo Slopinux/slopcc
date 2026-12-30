@@ -26,7 +26,7 @@
 
 #define WARN_MEMORY ((size_t)16 * 1024 * 1024) /* for the variables of one function */
 #define WARN_SPARE ((size_t)1024 * 1024) /* left of the translation unit's memory */
-#define REACH_ROUNDS 32                  /* see check_return() */
+#define REACH_ROUNDS 32                  /* see reach_body() */
 
 /*
  * A part of the function that is being walked. Two kinds are open at a time, innermost
@@ -57,28 +57,33 @@ struct warner {
     unsigned flags;
     struct cc_arena arena;   /* the wvars of the function */
     int stop;                /* out of memory: no more warnings */
-    int *brk, *cont;         /* set by a `break` or `continue` that runs */
-    int skip;                /* the next block is the body of a switch: it starts at a label */
-    struct wswitch *sw;
     struct part *regions, *loops;
     unsigned ids;
     unsigned stmt;           /* counts the full expressions */
     unsigned reads;          /* counts the uses of variables */
-    unsigned dead;           /* inside code that never runs, as constant conditions tell */
+    unsigned dead;           /* inside code that never runs */
     struct wvar *fresh;      /* the variables declared since the last named label */
     struct wvar *used, **used_tail; /* those with `read`, in order (next_used) */
-    /* check_return() */
+    /* reach_body() */
     struct decl *func;
-    int again;               /* a goto to a label that was not known to be reached */
+    int again;               /* a jump back or a goto to what was not known to be reached */
+    struct wswitch *sw;
 };
 
-/* The innermost switch. */
+/* What of a statement can run. reach_body() finds it for the whole function. */
+enum runs {
+    RUN_START = 1,           /* its start; for an `else if`, its condition */
+    RUN_COND = 2,            /* a loop: its condition */
+    RUN_STEP = 4,            /* `for`: its third expression */
+    RUN_BACK = 8             /* a loop that is entered only at a label in it: its start, later */
+};
+
+/* The innermost switch, for reach_body(). */
 struct wswitch {
+    int live;                /* it is reached */
     int known;               /* its value is the constant `value` */
     int matched;             /* and a case has it, so `default` is not an entry */
     struct cint value;
-    /* check_return() */
-    int live;                /* it is reached */
     int complete;            /* it has a default, or a case with that value */
 };
 
@@ -350,10 +355,7 @@ static void check_format_call(struct warner *w, const struct node *n)
  * An expression has no fixed order, so a variable that is set beside its use there is left
  * out as well. Parameters, arrays, structures and volatile objects are not looked at.
  *
- * A use that never runs is not reported: behind a condition that a constant decides, and
- * behind a statement that is not left at its end, up to the next label of the same block. For
- * this the functions for statements return whether the statement never gets to its end; 0 also
- * if that is not certain.
+ * A use that never runs is not reported: reach_body() has found out before what can run.
  */
 
 static void open_part(struct warner *w, struct part **list, struct part *p)
@@ -578,81 +580,21 @@ static void walk_cond(struct warner *w, const struct node *n)
     walk_full(w, n);
 }
 
-static int ends(const struct node *n);
-static int walk_stmt(struct warner *w, const struct node *n);
+static void walk_stmt(struct warner *w, const struct node *n);
 
-/* Also returns 1 if the branch never runs. */
-static int walk_branch(struct warner *w, const struct node *n, int never)
+static void walk_branch(struct warner *w, const struct node *n)
 {
     struct part r;
-    int over;
 
     open_part(w, &w->regions, &r);
-    w->dead += never != 0;
-    over = walk_stmt(w, n);
-    w->dead -= never != 0;
+    walk_stmt(w, n);
     close_part(&w->regions);
-    return never || over;
 }
 
-/* The body of a loop, or of a switch, where `continue` belongs to the loop around it. */
-static int walk_body(struct warner *w, const struct node *n, int never, int *brk, int *cont)
+/* What follows is this part of statement n. walk_stmt() goes back to what is around n. */
+static void begin(struct warner *w, const struct node *n, enum runs part)
 {
-    int *outer_brk = w->brk, *outer_cont = w->cont, over;
-
-    w->brk = brk;
-    w->cont = cont;
-    over = walk_branch(w, n, never);
-    w->brk = outer_brk;
-    w->cont = outer_cont;
-    return over;
-}
-
-static void open_switch(struct wswitch *sw, const struct node *n)
-{
-    memset(sw, 0, sizeof *sw);
-    sw->known = truth(n->a) >= 0;
-    sw->matched = n->matched;
-    sw->value = node_value(n->a);
-}
-
-/* Whether a switch jumps to the label l, which is a case or default. */
-static int is_entry(const struct wswitch *sw, const struct node *l)
-{
-    if (l->kind == N_DEFAULT)
-        return !sw->matched;
-    return !sw->known || ci_eq(node_value(l->a), sw->value);
-}
-
-/* Whether something can jump to one of the labels in front of a statement. */
-static int is_target(const struct warner *w, const struct node *l)
-{
-    for (; l != NULL && (l->kind == N_LABEL || l->kind == N_CASE || l->kind == N_DEFAULT); l = l->d) {
-        if (l->kind == N_LABEL || is_entry(w->sw, l))
-            return 1;
-    }
-    return 0;
-}
-
-static int walk_block(struct warner *w, const struct node *n)
-{
-    const struct node *i;
-    int over = w->skip;
-
-    w->skip = 0;
-    w->dead += (unsigned)over;
-    for (i = n->a; i != NULL; i = i->next) {
-        if (over && is_target(w, i)) {
-            w->dead--;
-            over = 0;
-        }
-        if (walk_stmt(w, i) && !over) {
-            w->dead++;
-            over = 1;
-        }
-    }
-    w->dead -= (unsigned)over;
-    return over;
+    w->dead = (n->runs & part) == 0;
 }
 
 static void walk_decls(struct warner *w, const struct node *n)
@@ -671,118 +613,95 @@ static void walk_decls(struct warner *w, const struct node *n)
     }
 }
 
-static int walk_if(struct warner *w, const struct node *n)
+static void walk_if(struct warner *w, const struct node *n)
 {
     const struct node *arm;
     struct part r;
-    int past = truth(n->a) == 1; /* a condition before is always true */
-    int over;
 
     walk_cond(w, n->a);
-    over = walk_branch(w, n->b, truth(n->a) == 0);
+    walk_branch(w, n->b);
     for (arm = n->d; arm != NULL; arm = arm->next) {
         open_part(w, &w->regions, &r);
-        w->dead += (unsigned)past;
+        begin(w, arm, RUN_START);
         walk_cond(w, arm->a);
-        over &= walk_branch(w, arm->b, truth(arm->a) == 0) | past;
-        w->dead -= (unsigned)past;
+        walk_branch(w, arm->b);
         close_part(&w->regions);
-        past |= truth(arm->a) == 1;
     }
-    /* without an else, the end is reached if no condition is true */
-    return (n->c != NULL ? walk_branch(w, n->c, past) : past) & over;
+    walk_branch(w, n->c);
 }
 
-static int walk_loop(struct warner *w, const struct node *n)
+static void walk_loop(struct warner *w, const struct node *n)
 {
     struct part loop, r;
-    const struct node *cond = n->kind == N_FOR ? n->b : n->a;
-    int brk = 0, cont = 0, over = 0;
 
     if (n->kind == N_FOR && n->a != NULL)
         walk_stmt(w, n->a);
     open_part(w, &w->loops, &loop);
+    begin(w, n, RUN_COND);
     if (n->kind == N_FOR) {
         if (n->b != NULL)
             walk_cond(w, n->b);
-        over = walk_body(w, n->d, n->b != NULL && truth(n->b) == 0, &brk, &cont) && !cont;
+        walk_branch(w, n->d);
         /* `continue` skips the rest of the body, but not this */
         if (n->c != NULL) {
-            w->stmt++;
-            walk_part(w, n->c, over);
+            open_part(w, &w->regions, &r);
+            begin(w, n, RUN_STEP);
+            walk_full(w, n->c);
+            close_part(&w->regions);
         }
-        over = 0;
     } else if (n->kind == N_WHILE) {
         walk_cond(w, n->a);
-        (void)walk_body(w, n->b, truth(n->a) == 0, &brk, &cont);
+        walk_branch(w, n->b);
     } else {
-        over = walk_body(w, n->b, 0, &brk, &cont) && !cont;
+        walk_branch(w, n->b);
         open_part(w, &w->regions, &r);
-        w->dead += (unsigned)over;
         walk_cond(w, n->a);
-        w->dead -= (unsigned)over;
         close_part(&w->regions);
     }
     close_part(&w->loops);
-    return !brk && (over || cond == NULL || truth(cond) == 1);
 }
 
-static int walk_switch(struct warner *w, const struct node *n)
-{
-    struct wswitch sw, *outer = w->sw;
-    int brk = 0, over;
-
-    walk_full(w, n->a);
-    open_switch(&sw, n);
-    w->sw = &sw;
-    w->skip = n->b != NULL && n->b->kind == N_BLOCK;
-    over = walk_body(w, n->b, 0, &brk, w->cont);
-    w->sw = outer;
-    return over && !brk && (n->has_default || sw.matched);
-}
-
-static int walk_stmt(struct warner *w, const struct node *n)
+static void walk_stmt(struct warner *w, const struct node *n)
 {
     const struct node *i;
+    unsigned outer = w->dead;
 
     if (n == NULL || w->stop)
-        return 0;
+        return;
+    begin(w, n, RUN_START);
     switch (n->kind) {
     case N_BLOCK:
-        return walk_block(w, n);
+        for (i = n->a; i != NULL; i = i->next)
+            walk_stmt(w, i);
+        break;
     case N_DECL:
         walk_decls(w, n);
         break;
     case N_EXPR:
         if (plain(n->a)->kind != N_IDENT) /* `x;` does nothing */
             walk_full(w, n->a);
-        return ends(n->a);
+        break;
     case N_IF:
-        return walk_if(w, n);
+        walk_if(w, n);
+        break;
     case N_SWITCH:
-        return walk_switch(w, n);
+        walk_full(w, n->a);
+        walk_branch(w, n->b);
+        break;
     case N_CASE: case N_DEFAULT: case N_LABEL:
         for (i = n; i != NULL; i = i->d) {
             if (i->kind == N_LABEL)
                 named_label(w);
         }
         new_regions(w);
-        return walk_stmt(w, n->b);
+        walk_stmt(w, n->b);
+        break;
     case N_WHILE: case N_DO: case N_FOR:
-        return walk_loop(w, n);
+        walk_loop(w, n);
+        break;
     case N_RETURN:
         walk_full(w, n->a);
-        return 1;
-    case N_BREAK:
-        if (w->dead == 0 && w->brk != NULL)
-            *w->brk = 1;
-        return 1;
-    case N_CONTINUE:
-        if (w->dead == 0 && w->cont != NULL)
-            *w->cont = 1;
-        return 1;
-    case N_GOTO:
-        return 1;
+        break;
     case N_ASM:
         /* what the template does with its operands is not known: they count as set */
         w->stmt++;
@@ -794,10 +713,10 @@ static int walk_stmt(struct warner *w, const struct node *n)
     default:
         break;
     }
-    return 0;
+    w->dead = outer;
 }
 
-/* ------------------------------------------------------- a missing return */
+/* ------------------------------------------------------------ what can run */
 
 /* Where `break` and `continue` lead: whether one is reached. */
 struct exits {
@@ -862,7 +781,8 @@ static int ends(const struct node *n)
     }
 }
 
-/* Whether the end of statement n is reached, if its start is (`live`). */
+/* Whether the end of statement n is reached, if its start is (`live`). Marks in n->runs
+ * what is. */
 static int reach(struct warner *w, struct node *n, int live, struct exits *x);
 
 static int reach_label(struct warner *w, struct node *n, int live)
@@ -875,7 +795,8 @@ static int reach_label(struct warner *w, struct node *n, int live)
             l->name->label_fn = w->func;
             live |= l->reached;
         } else if (w->sw != NULL) {
-            int match = is_entry(w->sw, l);
+            int match = l->kind == N_DEFAULT ? !w->sw->matched :
+                        !w->sw->known || ci_eq(node_value(l->a), w->sw->value);
 
             live |= w->sw->live && match;
             w->sw->complete |= match && (w->sw->known || l->kind == N_DEFAULT);
@@ -890,8 +811,11 @@ static int reach_switch(struct warner *w, struct node *n, int live, struct exits
     struct exits in = { 0, 0 };
     int out;
 
-    open_switch(&sw, n);
+    memset(&sw, 0, sizeof sw);
     sw.live = live && !ends(n->a);
+    sw.known = truth(n->a) >= 0;
+    sw.matched = n->matched;
+    sw.value = node_value(n->a);
     w->sw = &sw;
     out = reach(w, n->b, 0, &in);
     w->sw = outer;
@@ -901,19 +825,31 @@ static int reach_switch(struct warner *w, struct node *n, int live, struct exits
 
 static int reach_loop(struct warner *w, struct node *n, int live)
 {
-    struct node *cond = n->kind == N_FOR ? n->b : n->a;
+    const struct node *cond = n->kind == N_FOR ? n->b : n->a;
     struct exits in = { 0, 0 };
-    int t = cond != NULL ? truth(cond) : 1, out;
+    int t = cond != NULL ? truth(cond) : 1;
+    int past; /* the condition has a value */
 
-    if (n->kind == N_FOR && n->a != NULL)
-        live = n->a->kind == N_EXPR ? live && !ends(n->a->a) : reach(w, n->a, live, &in);
-    if (n->kind != N_DO && cond != NULL && ends(cond))
-        live = 0;
-    out = reach(w, n->kind == N_FOR ? n->d : n->b, live && (n->kind == N_DO || t != 0), &in);
-    out |= in.cont;
-    if (n->kind != N_DO)
-        out |= live; /* the condition is reached before the body, too */
-    return in.brk || (out && t != 1 && (cond == NULL || !ends(cond)));
+    if (n->kind == N_FOR)
+        live = reach(w, n->a, live, &in);
+    live |= (n->runs & RUN_BACK) != 0;
+    if (n->kind == N_DO) {
+        past = reach(w, n->b, live, &in) || in.cont;
+        n->runs |= past ? RUN_COND : 0;
+        past = past && !ends(cond);
+        if (past && t != 0 && !live)
+            n->runs |= RUN_BACK;
+    } else {
+        n->runs |= live ? RUN_COND : 0;
+        past = live && !ends(cond);
+        if (reach(w, n->kind == N_FOR ? n->d : n->b, past && t != 0, &in) || in.cont) {
+            n->runs |= RUN_STEP;
+            if (!live && (n->kind == N_WHILE || !ends(n->c)))
+                n->runs |= RUN_BACK;
+        }
+    }
+    w->again |= !live && (n->runs & RUN_BACK) != 0;
+    return in.brk || (past && t != 1);
 }
 
 static int reach(struct warner *w, struct node *n, int live, struct exits *x)
@@ -925,6 +861,7 @@ static int reach(struct warner *w, struct node *n, int live, struct exits *x)
 
     if (n == NULL)
         return live;
+    n->runs |= live ? RUN_START : 0;
     switch (n->kind) {
     case N_BLOCK:
         for (i = n->a; i != NULL; i = i->next)
@@ -947,6 +884,7 @@ static int reach(struct warner *w, struct node *n, int live, struct exits *x)
         live = live && t != 1;
         for (i = n->d; i != NULL; i = i->next) {
             t = truth(i->a);
+            i->runs |= live ? RUN_START : 0;
             live = live && !ends(i->a);
             out |= reach(w, i->b, live && t != 0, x);
             live = live && t != 1;
@@ -980,28 +918,34 @@ static int reach(struct warner *w, struct node *n, int live, struct exits *x)
     }
 }
 
-/* Whether the end of the function's body can be reached, as far as constant conditions and
- * functions that do not return tell. Each round finds the labels that a reached goto leads
- * to; a function that is not settled after REACH_ROUNDS is left out. */
-static void check_return(struct warner *w, struct decl *d)
+/* Finds out what of the function's body can run, as far as constant conditions and functions
+ * that do not return tell, and whether its end can be reached. Each round finds the labels
+ * and the starts of loops that something reached jumps to. If a function is not settled after
+ * REACH_ROUNDS, all that is marked does run, but more could: then no warning is wrong. */
+static int reach_body(struct warner *w, struct decl *d)
+{
+    int round, out;
+
+    for (round = 0; round < REACH_ROUNDS; round++) {
+        struct exits x = { 0, 0 };
+
+        w->again = 0;
+        out = reach(w, d->body, 1, &x);
+        if (!w->again)
+            return out;
+    }
+    return 0;
+}
+
+static void check_return(struct warner *w, const struct decl *d)
 {
     const struct type *ret = (d->deftype != NULL ? d->deftype : d->type)->base;
-    struct exits x = { 0, 0 };
-    int round, out;
 
     if (is_void(ret) || find_attr(d, A_NORETURN) != NULL ||
         (d->linkage == L_EXTERNAL && strcmp(d->name->name, "main") == 0))
         return;
-    for (round = 0; round < REACH_ROUNDS; round++) {
-        w->again = 0;
-        out = reach(w, d->body, 1, &x);
-        if (!w->again) {
-            if (out)
-                warn(w, d->file, d->line, "'%s' can reach its end without a 'return', but "
-                     "it returns '%s'", d->name->name, type_str(w->s, ret));
-            return;
-        }
-    }
+    warn(w, d->file, d->line, "'%s' can reach its end without a 'return', but it returns '%s'",
+         d->name->name, type_str(w->s, ret));
 }
 
 /* ----------------------------------------------------------- functions */
@@ -1010,12 +954,14 @@ static void warn_function(struct warner *w, struct decl *d)
 {
     struct part body;
     const struct wvar *v;
+    int end;
 
     cc_arena_init(&w->arena, WARN_MEMORY);
     w->func = d;
     w->regions = w->loops = NULL;
     w->fresh = w->used = NULL;
     w->used_tail = &w->used;
+    end = reach_body(w, d);
     open_part(w, &w->regions, &body);
     walk_stmt(w, d->body);
     for (v = w->used; v != NULL && !w->stop; v = v->next_used) {
@@ -1023,7 +969,7 @@ static void warn_function(struct warner *w, struct decl *d)
             warn(w, v->read->file, v->read->line, "'%s' is used here, but nothing has set it",
                  v->decl->name->name);
     }
-    if ((w->flags & WARN_ALL) && !w->stop)
+    if (end && (w->flags & WARN_ALL) && !w->stop)
         check_return(w, d);
     cc_arena_release(&w->arena);
 }

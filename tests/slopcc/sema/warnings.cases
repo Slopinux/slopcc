@@ -731,6 +731,72 @@ FILE:68: warning: 'x' is used here, but nothing has set it
 FILE:74: warning: 'x' is used here, but nothing has set it
 FILE:88: warning: 'x' is used here, but nothing has set it
 FILE:100: warning: 'x' is used here, but nothing has set it
+### switch-one-statement
+int one(void) { int x; switch (sizeof(long)) case 4: return x; return 0; }
+int one_braces(void) { int x; switch (sizeof(long)) { case 4: return x; } return 0; }
+int two(void) { int x; switch (sizeof(long)) case 8: return x; return 0; }
+int two_braces(void) { int x; switch (sizeof(long)) { case 8: return x; } return 0; }
+int three(void) { int x; switch (sizeof(long)) case 4: case 8: return x; return 0; }
+int three_braces(void) { int x; switch (sizeof(long)) { case 4: case 8: return x; } return 0; }
+int four(void) { int x; switch (sizeof(long)) case 8: case 4: return x; return 0; }
+int five(void) { int x; switch (sizeof(long)) case 4: case 2: return x; return 0; }
+int six(void) { int x; switch (sizeof(long)) default: return x; return 0; }
+int seven(void) { int x; switch (sizeof(long)) default: case 8: return x; return 0; }
+int eight(void) { int x; switch (sizeof(long)) case 4: { return x; } return 0; }
+int nine(void) { int x, y; switch (sizeof(long)) case 4: { return x; case 8: return y; } return 0; }
+int ten(int k) { int x; if (k) goto in; switch (sizeof(long)) case 4: in: return x; return 0; }
+int eleven(int k) { int x; switch (k) case 4: return x; return 0; }
+int twelve(int k) { int x; switch (k) return x; return 0; }
+int thirteen(int k) { int x; switch (k) if (k) return x; return 0; }
+int fourteen(int k) { int x; switch (sizeof(long)) case 4: if (k) return x; return 0; }
+int fifteen(int k) { int x; switch (sizeof(long)) case 8: if (k) return x; return 0; }
+int sixteen(int k) { int x; switch (sizeof(long)) case 4: do { k--; case 8: k += x; } while (k > 0); return k; }
+int seventeen(int k) { int x; switch (sizeof(long)) case 4: switch (k) { case 8: return x; } return 0; }
+int eighteen(int k) { int x; switch (sizeof(long)) case 4: while (k--) { if (k == 2) { again: return x; } } if (k) goto again; return 0; }
+int nineteen(void) { int x; switch (sizeof(long)) case 4: return 1; return x; }
+int twenty(void) { int x; switch (sizeof(long)) case 8: return 1; return x; }
+int twenty_one(void) { int x; switch (sizeof(long)) case 4: case 8: return 1; return x; }
+int twenty_two(int k) { int x; switch (k) case 8: return 1; return x; }
+int twenty_three(int k) { int x; switch (k) default: return 1; return x; }
+>>>
+FILE:3: warning: 'x' is used here, but nothing has set it
+FILE:4: warning: 'x' is used here, but nothing has set it
+FILE:5: warning: 'x' is used here, but nothing has set it
+FILE:6: warning: 'x' is used here, but nothing has set it
+FILE:7: warning: 'x' is used here, but nothing has set it
+FILE:9: warning: 'x' is used here, but nothing has set it
+FILE:10: warning: 'x' is used here, but nothing has set it
+FILE:12: warning: 'y' is used here, but nothing has set it
+FILE:14: warning: 'x' is used here, but nothing has set it
+FILE:18: warning: 'x' is used here, but nothing has set it
+FILE:19: warning: 'x' is used here, but nothing has set it
+FILE:22: warning: 'x' is used here, but nothing has set it
+FILE:25: warning: 'x' is used here, but nothing has set it
+### switch-into-loop -Wall
+int c(void);
+int one(int k) { int x; switch (k) do { return x; case 1: ; } while (0); return 0; }
+int two(int k) { int x; switch (k) do { k += x; case 1: ; } while (c()); return k; }
+int three(int k) { int x; switch (k) while (c()) { return x; case 1: ; } return 0; }
+int four(int k) { int x; switch (k) while (x) { case 1: return 1; } return 0; }
+int five(int k) { int x; switch (k) for (; x; ) { case 1: ; } return 0; }
+int six(int k) { int x; switch (k) for (;; k += x) { case 1: break; } return k; }
+int seven(int k) { int x; switch (k) if (x) { case 1: return 1; } return 0; }
+int eight(int k) { int x; switch (k) if (c()) { case 1: ; } else return x; return 0; }
+int nine(int k) { switch (k) do { if (c()) break; default: ; } while (1); }
+int ten(int k) { switch (k) do { if (c()) return 1; default: ; } while (1); }
+int eleven(int k) { switch (k) while (c()) { return 1; default: ; } }
+int twelve(int k) { switch (k) default: while (1) { case 1: return 2; } }
+int thirteen(int k) { int x; return k; goto end; end: return x; }
+int fourteen(int k) { int x; if (k) goto end; return k; end: return x; }
+int fifteen(int k) { int x; while (0) { again: k += x; } if (k) goto again; return k; }
+int sixteen(int k) { do { if (k) goto next; return 1; next: ; } while (0); }
+>>>
+FILE:3: warning: 'x' is used here, but nothing has set it
+FILE:4: warning: 'x' is used here, but nothing has set it
+FILE:6: warning: 'x' is used here, but nothing has set it
+FILE:10: warning: 'nine' can reach its end without a 'return', but it returns 'int'
+FILE:12: warning: 'eleven' can reach its end without a 'return', but it returns 'int'
+FILE:17: warning: 'sixteen' can reach its end without a 'return', but it returns 'int'
 ### off -w -Wall
 int f(int x)
 {

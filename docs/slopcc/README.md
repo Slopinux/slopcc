@@ -7381,9 +7381,10 @@ What is not certain is left out, so no warning does not mean no mistake:
   the use is in a branch, and one that is set beside its use in the same expression. Arrays,
   structures and `volatile` objects are not looked at. A label ends the search for the
   variables that were not used yet. `(void)x;` is no use. A use that never runs is not
-  reported either: behind a condition or in a `case` that a constant excludes, behind a
-  `return`, `break`, `continue` or `goto`, and behind a loop without an end. A label counts as
-  reached, also if nothing jumps to it.
+  reported either: behind a condition or in a `case` that a constant excludes, with or without
+  braces around it, behind a `return`, `break`, `continue` or `goto`, behind a loop without an
+  end, and in front of the `case` where a `switch` enters a loop or an `if`, unless the loop
+  comes back there. A label is reached if a `goto` that can run leads to it.
 - **A missing `return`:** calls of functions that do not return (`_Noreturn` or
   `__attribute__((noreturn))`), loops without an end and constant conditions, also that of a `switch`, are understood. A
   `switch` over all values of an `enum`, without `default`, can still reach the end, as in GCC.
