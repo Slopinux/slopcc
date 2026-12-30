@@ -7380,9 +7380,12 @@ What is not certain is left out, so no warning does not mean no mistake:
   1; use(x);`) or whose address was taken, one that a later part of the same loop sets when
   the use is in a branch, and one that is set beside its use in the same expression. Arrays,
   structures and `volatile` objects are not looked at. A label ends the search for the
-  variables that were not used yet. `(void)x;` is no use.
+  variables that were not used yet. `(void)x;` is no use. A use that never runs is not
+  reported either: behind a condition or in a `case` that a constant excludes, behind a
+  `return`, `break`, `continue` or `goto`, and behind a loop without an end. A label counts as
+  reached, also if nothing jumps to it.
 - **A missing `return`:** calls of functions that do not return (`_Noreturn` or
-  `__attribute__((noreturn))`), loops without an end and constant conditions are understood. A
+  `__attribute__((noreturn))`), loops without an end and constant conditions, also that of a `switch`, are understood. A
   `switch` over all values of an `enum`, without `default`, can still reach the end, as in GCC.
 
 `slopcc/swarn.c` walks the functions once after the analysis and only reads the tree. If the source

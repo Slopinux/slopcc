@@ -3962,4 +3962,6 @@ request had taken that number.
 - **Evidence (2026-12-30):** no warning with `-Wall` on the C sources of Slopinux and its
   components. 20,000 random programs with loops, `switch`, `goto` and variables without a value
   were run with random conditions: none of 24,882 warnings about a variable was wrong. For all
-  of them slopcc and GCC agreed whether a `return` is missing.
+  of them slopcc and GCC agreed whether a `return` is missing. After the review of the pull request
+  the random programs also have `else if`, and a `switch` over a constant, and a use that never runs
+  counts as a wrong warning too: none in 27,443 warnings for 20,000 programs.

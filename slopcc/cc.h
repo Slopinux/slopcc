@@ -395,6 +395,8 @@ struct node {
                                  floating value's bits (sfval.c fv_encode) or the integer
                                  value in ival/ihi */
     unsigned char reached;    /* N_LABEL: a goto that is reached leads here (swarn.c) */
+    unsigned char matched;    /* N_SWITCH: its value is constant and one of its cases has it */
+    unsigned char has_default; /* N_SWITCH */
     /* code generation (14d, ir.h) */
     void *cg;                 /* N_LABEL: its block in the function being lowered */
     unsigned cg_gen;          /* the function lowering cg was set in */
