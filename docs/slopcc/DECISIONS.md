@@ -1174,7 +1174,8 @@ above); this entry is D-142, given by the managing agent, and is not renumbered.
   from a Fenwick tree of the sizes. The result is the same as evaluating every item in
   every pass (3,000 random relaxation programs gave byte-identical objects with both and
   with GNU `as`); a chain of n jumps that grow one per pass costs about n log n instead
-  of n². The work is bounded by `AS_MAX_RELAX_WORK` item evaluations (review round of
+  of n². A jump across more than 64 others is only looked at again while it is short: before,
+  the n `break`s of a `switch` cost n², and 20,000 cases reached the bound. The work is bounded by `AS_MAX_RELAX_WORK` item evaluations (review round of
   2026-12-12; before, every pass visited every item and a 21,000-jump chain of 2 MB
   reached the bound). The result is a fixed point but
   not always the smallest one (`tests/slopcc/as/obj/relax-order.s` keeps a near jump

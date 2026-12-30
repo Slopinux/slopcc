@@ -2137,7 +2137,8 @@ depth and frame size; no callee-saved register other than `%rbp` is touched.
 - **Branches.** `&&`, `||`, `!` and comparisons in a condition become branches
   (`br`/`brcmp`), not values; a `switch` is dispatched by a binary search over the
   sorted case values (runs of four or fewer compared one by one), so its cost is
-  logarithmic in the number of cases.
+  logarithmic in the number of cases. There is no jump table. A `switch` of 100,000 cases
+  compiles in about 2 seconds; the memory limit of the parser comes before 200,000.
 - **Addresses.** Small, non-PIC code model, matching the project's static non-PIE
   `ET_EXEC` link: symbols are addressed `%rip`-relative (`sym+N(%rip)`), direct calls
   are `call sym`, indirect ones `call *%r11`. An offset into a symbol of 2^24 or more is
@@ -2743,12 +2744,13 @@ items whose result can differ from their last evaluation (D-142, "Relaxation"): 
 item in the first pass; then an alignment reached with a non-zero stretch, a short jump
 across an item that changed (a backward one in the same pass, a forward one in the next;
 the candidates are found among the 65 local jumps on either side of the change, and
-among the "wide" jumps whose span holds more than 64 jumps, which only an addend can
-make short), and a forward jump an alignment held back in the last pass. Addresses come
+among the "wide" jumps whose span holds more than 64 jumps, as far as these were found
+short in the first pass and are short still: almost all of them are near at once), and a forward jump an alignment held back in the last pass. Addresses come
 from a Fenwick tree of the item sizes. The result is that of evaluating every item:
 3,000 random programs of jumps, labels, skips, addends and alignments gave
 byte-identical objects with the old full passes, and the same as GNU `as`. A chain of
-100,000 jumps that grow one per pass now assembles (`slopas-test` "bound" cases); one
+100,000 jumps that grow one per pass now assembles (`slopas-test` "bound" cases), and so
+do 100,000 jumps to one label, as the `break`s of a large `switch` are; one
 shape still costs quadratic work, a long growing chain followed by many alignments that
 pass the growth on (D-142 choice 22). Then the total size of the sections is checked
 again with the padding and jumps, at the first alignment or jump that ends beyond the

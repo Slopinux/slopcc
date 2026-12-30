@@ -365,6 +365,22 @@ def bound_cases(binary, tag):
               all(text[k * 45] == 0xe9 for k in range(20000)),
               "%s: every jump of the spanning chain is near" % tag)
 
+    def far(n):
+        """The body of a `switch` with n cases, each ended by `break`: n jumps to one label,
+        almost all of them out of a short jump's range from the start (a too large `switch`
+        failed here, with fewer than 20,000 cases)."""
+        return "\t.skip 5, 0x90\n\tjmp .LE\n" * n + ".LE:\n\tret\n"
+
+    short = timed("far-20000", far(20000))
+    long = timed("far-100000", far(100000))
+    if short is not None and long is not None:
+        check(long < 10 * short + 0.5, "%s: relaxing 100,000 jumps to one label takes at most "
+              "about 5 times as long as 20,000" % tag, "%.2f s against %.2f s" % (long, short))
+        text = text_of(os.path.join(SCRATCH, "bound-far-20000-%s.o" % tag))
+        # the last 18 jumps are at most 17 * 7 bytes away
+        check(len(text) == 19981 * 10 + 19 * 7 + 1, "%s: the last jumps are short and the others "
+              "near" % tag, "%d bytes" % len(text))
+
     few = timed("sections-few", "\t.section .s0,\"a\"\n" + "\t.section .s0\n" * switches)
     many = timed("sections-many", "".join("\t.section .s%d,\"a\"\n" % i for i in range(3990)) +
                  "\t.section .s3989\n" * switches)

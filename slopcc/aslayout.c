@@ -203,7 +203,7 @@ struct relax {
     uint32_t *nextalign; /* the first alignment after item i (n: none) */
     uint32_t *jrank;     /* local jumps among items 0..i-1 */
     uint32_t *jumps;     /* the local jumps, in order */
-    uint32_t *wide;      /* the wide local jumps */
+    uint32_t *wide;      /* the wide local jumps found short so far */
     size_t njumps, nwide;
     struct heap cur, next;
     uint32_t pass;
@@ -231,13 +231,26 @@ static void changed(struct relax *r, uint32_t c)
         if (!((struct as_item *)as_vec_at(&r->sec->items, i))->big && spans(r, i, c))
             heap_push(i > c ? &r->cur : &r->next, i, i > c ? r->pass : r->pass + 1u);
     }
-    for (j = 0; j < r->nwide; j++) {
+    *r->work += hi - lo + r->nwide;
+    for (j = 0; j < r->nwide;) {
         uint32_t i = r->wide[j];
 
-        if (!((struct as_item *)as_vec_at(&r->sec->items, i))->big && spans(r, i, c))
+        if (((struct as_item *)as_vec_at(&r->sec->items, i))->big) {
+            r->wide[j] = r->wide[--r->nwide]; /* near for good */
+            continue;
+        }
+        if (spans(r, i, c))
             heap_push(i > c ? &r->cur : &r->next, i, i > c ? r->pass : r->pass + 1u);
+        j++;
     }
-    *r->work += hi - lo + r->nwide;
+}
+
+/* The local jumps between jump i and its target are more than WIDE. */
+static int is_wide(const struct relax *r, uint32_t i)
+{
+    uint32_t k = r->tvar[i];
+
+    return (k > i ? r->jrank[k] - r->jrank[i + 1u] : r->jrank[i] - r->jrank[k]) > WIDE;
 }
 
 /* One section: see the comment at the top. The passes are those described there, but a
@@ -320,14 +333,8 @@ static int relax_section(struct as *as, uint32_t s, struct as_sec *sec, uint64_t
         r.nextalign[i] = next != NULL && next->kind == IT_ALIGN ? (uint32_t)(i + 1u)
                                                                  : r.nextalign[i + 1u];
     }
-    for (i = 0; i < r.njumps; i++) {
-        uint32_t j = r.jumps[i], k = r.tvar[j];
-        uint32_t inside = k > j ? r.jrank[k] - r.jrank[j + 1u] : r.jrank[j] - r.jrank[k];
-
-        if (inside > WIDE)
-            r.wide[r.nwide++] = j;
-    }
-    /* the first pass evaluates every item */
+    /* the first pass evaluates every item, so a wide jump is not needed in r.wide before
+     * its own evaluation; most are near after it and never enter */
     r.pass = 1;
     for (i = 0; i < n; i++)
         heap_push(&r.cur, (uint32_t)i, 1u);
@@ -367,6 +374,8 @@ static int relax_section(struct as *as, uint32_t s, struct as_sec *sec, uint64_t
                 if (disp < -128 || disp > 127) {
                     it->big = 1;
                     size = it->kind == IT_JMP ? 5u : 6u;
+                } else if (r.pass == 1u && is_wide(&r, c)) {
+                    r.wide[r.nwide++] = c;
                 }
             }
             if (size != it->size) {
