@@ -314,6 +314,7 @@ CFLAGS, static, ELF-audited, `-fanalyzer` clean, part of `repro-check`).
 | `slopcc/cint.c`, `sfloat.c`, `sconst.c` | 128-bit constant arithmetic; floating constants converted to integers exactly; constant classes, folding, address constants |
 | `slopcc/sexpr.c`, `sconv.c`, `sbinary.c`, `sbuiltin.c` | expressions: primary, postfix and unary operators and the dispatcher; conversions and the assignment rules; binary, conditional and assignment operators; the `__builtin_*` calls |
 | `slopcc/sinit.c`, `sdecl.c`, `sstmt.c` | initializers; declarations, linkage, tentative definitions; statements and function definitions |
+| `slopcc/swarn.c` | warnings (§22) |
 | `slopcc/tdump.c` | the `--dump-types` text |
 | `slopcc/as.h`, `asmain.c`, `asutil.c`, `assym.c`, `asexpr.c`, `asparse.c`, `asdir.c`, `astab.c`, `astab.h`, `asinsn.c`, `aslayout.c`, `asobj.c`, `aself.h` | the assembler `slopas` (14g, §11): central header and limits; command line; diagnostics, arena helpers and growable arrays; sections and symbols; expressions; lines, labels and statements; directives; the instruction table; operand parsing and encoding; relaxation, addresses and fixups; the object writer; slopas's ELF additions to `elf.h` |
 | `slopcc/elf.h` | ELF64 definitions shared by `slopas` (14g), `slopld` and `sloparc` (14h) |
@@ -663,7 +664,8 @@ declares no identifier; the parser accepts it (below), and 14c evaluates it.
   prefixes, or u8 with a wide one, are an error), escapes and universal character
   names decoded, UTF-8 for wide literals.
 - **Pragmas:** the preprocessor accepts only the three `GCC diagnostic` forms (§4,
-  §1 item 19); the parser drops them, as they only concern GCC's warnings.
+  §1 item 19); the parser drops them, as they only concern GCC's warnings. They do not
+  switch off slopcc's own (§22).
 - **`__asm__` outside a function** (D-200): `__asm__ ( string-literal ) ;` only, an
   `N_ASM` item of the translation unit with just its template. As GCC's documentation
   says for a basic asm, the template goes to the assembler as it is, without `%`
@@ -921,7 +923,7 @@ the cases are `tests/slopcc/cases/NAME.c.in`, plus the generated cases of
 No rule of 6.10 is without a case. 6.10.2 p5 (the mapping of header names to files) is
 implementation-defined; slopcc uses the name as a path (`include`, `include-bad`).
 
-**`__VA_ARGS__` (C17 6.10.3p5, 2026-12-12).** slopcc has no warnings: like every other
+**`__VA_ARGS__` (C17 6.10.3p5, 2026-12-12).** The preprocessor has no warnings: like every other
 constraint violation of the preprocessor (§4), these are errors, and where GCC accepts
 what C17 forbids slopcc reports an error (owners, §1 item 14). GCC 16.2.1 reports
 `'__VA_ARGS__' can only appear in the expansion of a C99 variadic macro` as a pedantic
@@ -1969,8 +1971,6 @@ them.
 
 ### Not done in 14c
 
-- Format-string checking at call sites (`format` attributes are only checked where they
-  are written; §5 lists it as optional).
 - Values of floating constant expressions, and with them three limits: a required
   constant expression whose operand with an evaluation error a floating condition skips
   (`static int u = 0.0 && 1 / 0;`), a cast to `_Bool` of a floating constant that may
@@ -7288,7 +7288,7 @@ cc -o hello hello.c
 ```
 
 ```text
-cc [-c] [-o output] [-I dir] [-D name[=value]] [-U name] [-O0|-O1] file.c|file.S|file.o|file.a...
+cc [-c] [-o output] [-I dir] [-D name[=value]] [-U name] [-O0|-O1] [-Wall] [-Wextra] [-Werror] [-w] file.c|file.S|file.o|file.a...
 ```
 
 | Option | Meaning |
@@ -7296,6 +7296,7 @@ cc [-c] [-o output] [-I dir] [-D name[=value]] [-U name] [-O0|-O1] file.c|file.S
 | `-o output` | the program, or with `-c` the object; without it `a.out`, or with `-c` each file's base name with `.o` in the current directory |
 | `-c` | stop after compiling; takes `.c` and `.S` files, and with `-o` only one |
 | `-I`, `-D`, `-U`, `-O0`, `-O1` | given to `slopcc` unchanged, in order |
+| `-Wall`, `-Wextra`, `-Werror`, `-w` | the same: warnings (§22) |
 
 Every other option (`-l`, `-L`, `-O2`, `-g`, `-shared`, ...) and every other kind of file is
 a usage error. `cc` compiles and links nothing itself (`slopcc/ccmain.c`); it runs the
@@ -7340,3 +7341,52 @@ slopld -static -o OUTPUT OBJECT... ROOT/lib/start.o ROOT/lib/libsloplibc.a
 `cc` is built with the four tools, by slopcc too: stages 2 and 3 hold it (§19). The package
 `slopcc-bootstrap` does not. Tests: `make slopcc-cc-test` and `make
 run-test-slopcc-package` ([TESTING.md](TESTING.md)).
+
+## 22. Warnings
+
+A warning is about correct C that is very likely a mistake (issue #9, slopcc-002):
+
+```text
+guess.c:9: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+```
+
+`slopcc -S`, `-c` and `-fsyntax-only`, and so `cc`, print warnings. A warning changes neither
+the exit status nor the output. The other modes of `slopcc` accept the options and do not warn.
+
+| Option | Meaning |
+|---|---|
+| none | the warnings marked "always" below |
+| `-Wall` | all of them |
+| `-Wextra` | accepted; adds none |
+| `-Werror` | each warning is an error: status 1, no output |
+| `-w` | no warnings, also with `-Wall` and `-Werror` |
+
+There are no other `-W` options, such as `-Wno-...` for a single warning: they are usage errors.
+`#pragma GCC diagnostic` does not switch these warnings off.
+
+| Warning | When | What is reported |
+|---|---|---|
+| an assignment is used as a condition | always for a constant (`if (x = 5)`), else with `-Wall` (`if (x = y)`) | an `=` that is the whole condition of `if`, `while`, `do` or `for`. A second pair of parentheses says that it is meant: `while ((c = next()))` |
+| the format needs another type, has no argument, or leaves arguments over | always | a call of `printf` and its relatives, and of each function with `__attribute__((format(printf, N, M)))`, with a string literal as the format, also in `x ? "one" : "other"` |
+| printf does not know the format | always | a conversion that the C library's `printf` refuses: `%n`, `%Lf`, `%ls`, `%lc`, `%5%`, `%1$d` and unknown letters. The call then fails and prints nothing |
+| a variable is used, but nothing has set it | always | a local number or pointer without an initializer, at its first use, if no statement can have set it before |
+| a function can reach its end without a `return` | with `-Wall`, as in GCC | a function that returns a value, but not `main`. A caller that does not use the value makes this correct C |
+
+What is not certain is left out, so no warning does not mean no mistake:
+
+- **Formats:** only what `printf` would read wrongly. `%d` takes an `unsigned int`, `%ld` a `long
+  long`, `%s` a `void *` and `%p` every pointer. `scanf` and `strftime` formats are not checked.
+- **Variables without a value:** a variable that is set in only one branch before (`if (a) x =
+  1; use(x);`) or whose address was taken, one that a later part of the same loop sets when
+  the use is in a branch, and one that is set beside its use in the same expression. Arrays,
+  structures and `volatile` objects are not looked at. A label ends the search for the
+  variables that were not used yet. `(void)x;` is no use.
+- **A missing `return`:** calls of functions that do not return (`_Noreturn` or
+  `__attribute__((noreturn))`), loops without an end and constant conditions are understood. A
+  `switch` over all values of an `enum`, without `default`, can still reach the end, as in GCC.
+
+`slopcc/swarn.c` walks the functions once after the analysis and only reads the tree. If the source
+has errors, only these are printed. Tests: `tests/slopcc/sema/warnings.cases` in
+`slopcc-sema-test`; the generated programs of `slopcc-sema-fuzz` go through it too, and
+`slopcc-codegen-sources` compiles every C source of Slopinux with `-Wall`, where a warning is a
+failure.

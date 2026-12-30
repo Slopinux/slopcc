@@ -250,6 +250,7 @@ struct decl {
                                  no linkage: its struct ir_sym */
     unsigned cg_slot;         /* automatic object or parameter: its frame slot */
     unsigned cg_gen;          /* the function lowering cg and cg_slot were set in */
+    struct wvar *warn;        /* a local variable without an initializer (swarn.c) */
 };
 
 enum linkage { L_NONE, L_INTERNAL, L_EXTERNAL };
@@ -393,6 +394,7 @@ struct node {
     unsigned char known;      /* CK_ARITH: its value was computed (14e, sconst.c): the
                                  floating value's bits (sfval.c fv_encode) or the integer
                                  value in ival/ihi */
+    unsigned char reached;    /* N_LABEL: a goto that is reached leads here (swarn.c) */
     /* code generation (14d, ir.h) */
     void *cg;                 /* N_LABEL: its block in the function being lowered */
     unsigned cg_gen;          /* the function lowering cg was set in */
@@ -587,6 +589,11 @@ int cc_sema(struct parser *p, struct sema **out);
 int sema_errors(const struct sema *s);
 int cc_dump_types(struct sema *s, struct cc_buf *out,
                   int (*flush)(void *ctx, const char *data, size_t len), void *ctx);
+
+/* swarn.c: warnings about an analysed translation unit without errors. */
+#define WARN_ALL   1u   /* -Wall: also what may be intended */
+#define WARN_ERROR 2u   /* -Werror: each warning is an error */
+void cc_warn(struct sema *s, unsigned flags);
 
 /* cgen.c: code generation (14d) for an analysed translation unit without errors:
  * x86-64 assembly text, or the IR as text (ir.h). `sanitize` selects the checks that

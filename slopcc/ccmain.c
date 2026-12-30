@@ -1,12 +1,13 @@
 /*
  * cc: C files to a program in one command (slopcc-001, docs/slopcc/README.md §21).
  *
- *   cc [-c] [-o OUTPUT] [-I DIR] [-D NAME[=VALUE]] [-U NAME] [-O0|-O1] FILE...
+ *   cc [-c] [-o OUTPUT] [-I DIR] [-D NAME[=VALUE]] [-U NAME] [-O0|-O1]
+ *      [-Wall] [-Wextra] [-Werror] [-w] FILE...
  *
  * -c   stop after compiling: each .c and .S file becomes an object, OUTPUT, or without -o
  *      the file's base name with .o in the current directory
  * -o   the output; without it a program is written to a.out
- * -I, -D, -U, -O0, -O1   given to slopcc as they are
+ * -I, -D, -U, -O0, -O1, -Wall, -Wextra, -Werror, -w   given to slopcc as they are
  *
  * FILE is C source (.c), assembly source to preprocess (.S), an object (.o) or an archive
  * (.a). cc compiles and links nothing itself. It runs the tools of its own directory:
@@ -40,7 +41,7 @@
 #include "tool.h"
 
 #define USAGE "usage: cc [-c] [-o output] [-I dir] [-D name[=value]] [-U name] [-O0|-O1] " \
-              "file.c|file.S|file.o|file.a...\n"
+              "[-Wall] [-Wextra] [-Werror] [-w] file.c|file.S|file.o|file.a...\n"
 #define EXE_PATH_MAX 4096      /* the longest path a system call takes, with its NUL */
 #define LINKS_MAX 40           /* as many as the kernel follows */
 #define AUX_EXECFN 31UL        /* AT_EXECFN of getauxval(3): the path given to execve */
@@ -483,7 +484,9 @@ int main(int argc, char **argv)
             n++;
         } else if (strcmp(arg, "-c") == 0) {
             compile_only = 1;
-        } else if (strcmp(arg, "-O0") == 0 || strcmp(arg, "-O1") == 0) {
+        } else if (strcmp(arg, "-O0") == 0 || strcmp(arg, "-O1") == 0 ||
+                   strcmp(arg, "-Wall") == 0 || strcmp(arg, "-Wextra") == 0 ||
+                   strcmp(arg, "-Werror") == 0 || strcmp(arg, "-w") == 0) {
             c.options[c.noptions++] = arg;
         } else if (arg[1] == 'I' || arg[1] == 'D' || arg[1] == 'U' || arg[1] == 'o') {
             char *value = arg[2] != '\0' ? arg + 2 : a + 1 < argc ? argv[++a] : NULL;

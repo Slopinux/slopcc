@@ -16,6 +16,7 @@
  * sinit.c    initializers
  * sdecl.c    declarations, linkage, redeclarations, tentative definitions
  * sstmt.c    statements and function definitions
+ * swarn.c    warnings
  * tdump.c    --dump-types
  *
  * The analysis annotates the parser's tree in place: every expression node gets its

@@ -203,7 +203,8 @@ here have the rest.
   and §9) — slopcc's semantic analysis. `slopcc-sema-test` runs every
   `tests/slopcc/sema/*.c.in` through `slopcc --dump-types` and `slopcc-ubsan` against the
   exact analysed tree (`.types`), every case of `sema/constraints.cases` against its exact
-  diagnostics (status 1), and generated cases: command line (a `.S` file is refused), `-o`, the 1024-level
+  diagnostics (status 1), every case of `sema/warnings.cases` against its exact warnings, often
+  none, with the same `-S` text as with `-w`, and generated cases: command line (a `.S` file is refused), `-o`, the 1024-level
   aggregate nesting limit, size overflows, and every input-controlled sequence the
   analysis walks with 200,000 items (cases, case and label runs, `else if` arms,
   labels and gotos, typedef chains, redeclarations, statements, tentative definitions,
@@ -243,7 +244,7 @@ here have the rest.
   does not compare is counted in its output: values GCC gives a bit-field type of its
   own (docs/slopcc/README.md §9) and layout items of anonymous tags no file-scope name reaches.
   `slopcc-sema-fuzz` runs `slopcc-sema-fuzz` (UBSan traps; preprocessor, parser,
-  analysis and dump in-process): the C sources unchanged without error, then 12,000
+  analysis, warnings and dump in-process): the C sources unchanged without error, then 12,000
   generated inputs (two thirds type-directed random programs, every other one with a
   deliberately ill-typed choice in about one place in twelve; one third mutated sources)
   under a 64 MiB arena, with the checks of `slopcc-parse-fuzz`; a hang fails by
