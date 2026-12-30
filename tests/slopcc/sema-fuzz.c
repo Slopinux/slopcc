@@ -904,6 +904,8 @@ static int run_one(const char *name, const char *text, size_t len, struct result
             if (r->parse_rc == 0) {
                 r->sema_rc = cc_sema(&parser, &sema);
                 if (r->sema_rc == 0)
+                    cc_warn(sema, WARN_ALL);
+                if (r->sema_rc == 0)
                     r->dump_rc = cc_dump_types(sema, &out, sink, NULL);
             }
         }
@@ -923,10 +925,10 @@ static int run_one(const char *name, const char *text, size_t len, struct result
     return 0;
 }
 
-/* 1 if `line` (len bytes) is `FILE:LINE: error: MESSAGE`. */
-static int located(const char *line, size_t len)
+/* 1 if `line` (len bytes) is `FILE:LINE: error: MESSAGE`, with `word` for ": error: ". */
+static int located(const char *line, size_t len, const char *word)
 {
-    const char *e = strstr(line, ": error: ");
+    const char *e = strstr(line, word);
     const char *p;
 
     if (e == NULL || (size_t)(e - line) >= len)
@@ -953,7 +955,9 @@ static void check_result(const struct result *r, long input)
         len = (size_t)(nl - s);
         if (nl + 1 == end && len >= 24 && memcmp(s, "slopcc: error: too many ", 24) == 0) {
             ;
-        } else if (!located(s, len)) {
+        } else if (r->sema_rc == 0 && located(s, len, ": warning: ")) {
+            ;
+        } else if (!located(s, len, ": error: ")) {
             (void)printf("%s: FAIL: input %ld: diagnostic without FILE:LINE: %.*s\n", NAME,
                          input, (int)(len > 200 ? 200 : len), s);
             failures++;

@@ -17,6 +17,10 @@
  * and (14l, docs/slopcc/README.md §18):
  *   -O0 | -O1 | -O    [--opt-passes=fold,dce,regalloc]
  *
+ * and with -S, -c and -fsyntax-only (docs/slopcc/README.md §22; the others take and ignore
+ * them):
+ *   -Wall -Wextra -Werror -w
+ *
  * -E   preprocess
  * --dump-tree  preprocess and parse, and write the syntax tree as text (dump.c)
  * -fsyntax-only  preprocess, parse and analyse (types, constraints); no output
@@ -73,7 +77,9 @@
               "       -fsanitize=undefined,float-cast-overflow -fsanitize-trap=all: " \
               "-S, -c and --dump-ir add the checks\n" \
               "       -O1 (or -O): -S, -c and --dump-ir optimise; -O0 (the default) does not; " \
-              "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n"
+              "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n" \
+              "       -Wall: more warnings; -Wextra: accepted, adds none; -Werror: warnings are " \
+              "errors; -w: no warnings\n"
 
 enum { MODE_NONE, MODE_PREPROCESS, MODE_DUMP_TREE, MODE_SYNTAX, MODE_DUMP_TYPES, MODE_ASM,
        MODE_OBJECT, MODE_DUMP_IR };
@@ -228,7 +234,7 @@ static int write_result(struct sema *sema, struct cc_buf *out, const char *outpu
     if (mode == MODE_DUMP_TYPES)
         rc = cc_dump_types(sema, out, sink_write, &k);
     else
-        rc = cc_codegen(sema, mode == MODE_DUMP_IR, sanitize, opt, out, sink_write, &k);
+        rc = cc_codegen(sema, mode == MODE_DUMP_IR, sanitize, opt, NULL, out, sink_write, &k);
     return sink_close(&k, rc == 0 && !sema_errors(sema));
 }
 
@@ -240,17 +246,28 @@ static int write_object(struct sema *sema, struct cc_buf *out, const char *input
     static char block[65536];
     struct sink text = { "the assembly in memory", -1, 0, 0 };
     struct sink k = { output, -1, 0, 0 };
+    struct cc_static count = { DRIVER_MAX_BYTES, 0, NULL, 0 };
+    struct stat st;
     int obj, ok;
 
     text.fd = driver_memory_file();
     if (text.fd < 0)
         return 1;
-    if (cc_codegen(sema, 0, sanitize, opt, out, sink_write, &text) != 0 || sema_errors(sema)) {
+    if (cc_codegen(sema, 0, sanitize, opt, &count, out, sink_write, &text) != 0 ||
+        sema_errors(sema)) {
         (void)close(text.fd);
         return 1;
     }
     obj = driver_memory_file();
     if (obj < 0 || driver_assemble(input, text.fd, obj) < 0) {
+        /* The data alone fits. Code and data do not if slopas said so; the assembly has
+         * at least as many bytes as the code. */
+        if (obj >= 0 && count.largest != NULL && fstat(text.fd, &st) == 0 &&
+            (uint64_t)st.st_size > count.limit - count.total)
+            (void)fprintf(stderr, "%s:%u: note: the largest object of this file is here, with "
+                          "%llu of %llu bytes of static data\n", count.largest->file,
+                          count.largest->line, (unsigned long long)count.largest_size,
+                          (unsigned long long)count.total);
         (void)close(text.fd);
         if (obj >= 0)
             (void)close(obj);
@@ -425,7 +442,8 @@ static int run(struct pp *pp, int argc, char **argv)
     struct cc_buf out = { NULL, 0, 0 };
     const char *input = NULL, *output = NULL;
     int mode = MODE_NONE, markers = 1, trap = 0, optimise = 0, passes_given = 0, i, rc;
-    unsigned sanitize = 0, passes = OPT_ALL;
+    int no_warnings = 0;
+    unsigned sanitize = 0, passes = OPT_ALL, warnings = 0;
     struct parser parser;
     struct sema *sema;
 
@@ -474,6 +492,14 @@ static int run(struct pp *pp, int argc, char **argv)
                 if (rc != 0)
                     return rc;
             }
+        } else if (strcmp(a, "-Wall") == 0) {
+            warnings |= WARN_ALL;
+        } else if (strcmp(a, "-Wextra") == 0) {
+            ; /* no warning is so doubtful that it is only for this option */
+        } else if (strcmp(a, "-Werror") == 0) {
+            warnings |= WARN_ERROR;
+        } else if (strcmp(a, "-w") == 0) {
+            no_warnings = 1;
         } else if (strncmp(a, "-fsanitize=", 11) == 0) {
             rc = sanitize_list(a, a + 11, &sanitize);
             if (rc != 0)
@@ -541,6 +567,11 @@ static int run(struct pp *pp, int argc, char **argv)
         if (cc_parse(pp, &parser) < 0 || pp->errors != 0 || cc_sema(&parser, &sema) < 0 ||
             pp->errors != 0)
             return 1;
+        if (!no_warnings && (mode == MODE_SYNTAX || mode == MODE_ASM || mode == MODE_OBJECT)) {
+            cc_warn(sema, warnings);
+            if (pp->errors != 0)
+                return 1;
+        }
         if (mode == MODE_SYNTAX)
             return 0;
         if (mode == MODE_OBJECT)

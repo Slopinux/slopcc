@@ -20,10 +20,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "as.h"
 #include "driver.h"
 
 #define SLOPAS_PATH_MAX 4096   /* the longest path a system call takes, with its NUL */
 #define EXIT_NOT_RUN 127       /* the child's status when it could not run slopas */
+
+_Static_assert(DRIVER_MAX_BYTES == AS_MAX_SECTION_SIZE, "the limit of slopas");
 
 /* A new file in memory, inherited by slopas; its descriptor, or -1 after a message. */
 int driver_memory_file(void)

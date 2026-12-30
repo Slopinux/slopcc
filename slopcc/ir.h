@@ -341,6 +341,7 @@ struct cg {
     unsigned gen;            /* items lowered so far (decl->cg_gen, node->cg_gen) */
     unsigned pass_gen;       /* gen at the start of this pass: marks what it emitted */
     int errors;              /* an error was reported in the translation unit */
+    struct cc_static *count; /* the size of the static data (NULL: not limited) */
     const char *lfile;       /* the location new instructions get */
     unsigned lline;
     unsigned labels;         /* code labels used so far in the translation unit */
@@ -493,6 +494,7 @@ void lower_auto_init(struct cg *g, const struct ir_mem *obj, struct decl *d,
                      const struct type *t);
 
 /* ldata.c */
+const char *data_name(const struct decl *d);
 struct ir_data *data_object(struct cg *g, struct decl *d, struct ir_sym *sym,
                             const struct type *t, int global, uint64_t min_align);
 struct ir_sym *data_string(struct cg *g, const struct node *str, uint64_t size);

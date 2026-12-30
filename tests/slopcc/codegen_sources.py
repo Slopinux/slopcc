@@ -40,7 +40,8 @@ SLOPCC = os.path.join(TOOLS_DIR, "slopcc")
 # The optimisation options of every slopcc compile (14l, README §18): `make slopcc-opt-suites`
 # runs the suites again with SLOPCC_OPT=-O1.
 OPTS = shlex.split(os.environ.get("SLOPCC_OPT", ""))
-S_OPT = ["-S"] + OPTS
+# -Wall: no real source has a warning, and the text is the one of -c without the option.
+S_OPT = ["-S", "-Wall"] + OPTS
 SLOPCC_UBSAN = os.path.join(BUILD, "bin", "slopcc-ubsan")
 SLOPAS = os.path.join(TOOLS_DIR, "slopas")
 AS = os.environ.get("AS", "as")

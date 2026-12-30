@@ -45,7 +45,9 @@ USAGE = ("usage: slopcc -E [-P] [-I dir] [-D name[=value]] [-U name] [-o out] fi
          "       -fsanitize=undefined,float-cast-overflow -fsanitize-trap=all: "
          "-S, -c and --dump-ir add the checks\n"
          "       -O1 (or -O): -S, -c and --dump-ir optimise; -O0 (the default) does not; "
-         "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n")
+         "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n"
+         "       -Wall: more warnings; -Wextra: accepted, adds none; -Werror: warnings are "
+         "errors; -w: no warnings\n")
 NEST = 512
 
 checks = 0

@@ -1,0 +1,833 @@
+### condition-constant
+int f(int x)
+{
+    if (x = 5)
+        return 1;
+    while (x = 0)
+        ;
+    for (; x = 1;)
+        return 2;
+    do
+        x++;
+    while (x = 0);
+    if (x > 9)
+        return 3;
+    else if (x = 7)
+        return 4;
+    return x;
+}
+>>>
+FILE:3: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+FILE:5: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+FILE:7: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+FILE:11: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+FILE:14: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+### condition-variable
+int f(int x, int y)
+{
+    if (x = y)
+        return 1;
+    return x;
+}
+>>>
+### condition-variable-all -Wall
+int f(int x, int y)
+{
+    if (x = y)
+        return 1;
+    return x;
+}
+>>>
+FILE:3: warning: an assignment is used as a condition: write '==' to compare, or put it in parentheses
+### condition-intended -Wall -Wextra
+int next(void);
+int f(int x, int y)
+{
+    if ((x = 5))
+        return 1;
+    while ((x = next()) != 0)
+        ;
+    if (x += y)
+        return 2;
+    if (0 && (x = 5))
+        return 3;
+    return x == y;
+}
+>>>
+### format-types
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+enum e { A };
+struct s { int a; };
+void f(int i, long l, long long ll, double d, long double ld, char *p, struct s s, __int128 w)
+{
+    printf("%s\n", 42);
+    printf("%d %i %x\n", l, d, p);
+    printf("%ld %lu %zu %jd %td %lld\n", i, i, i, i, i, i);
+    printf("%hhd %hd %c\n", l, l, l);
+    printf("%f %.2e %la\n", i, ld, l);
+    printf("%s %s %p\n", &i, d, i);
+    printf("%*d %.*s\n", l, i, l, p);
+    printf("%d %s\n", s, s);
+    printf("%d %ld\n", w, w);
+    printf("%d %d\n",
+           i,
+           p);
+}
+>>>
+FILE:6: warning: the format '%s' needs an argument of type 'pointer to char', but argument 2 has type 'int'
+FILE:7: warning: the format '%d' needs an argument of type 'int', but argument 2 has type 'long'
+FILE:7: warning: the format '%i' needs an argument of type 'int', but argument 3 has type 'double'
+FILE:7: warning: the format '%x' needs an argument of type 'unsigned int', but argument 4 has type 'pointer to char'
+FILE:8: warning: the format '%ld' needs an argument of type 'long', but argument 2 has type 'int'
+FILE:8: warning: the format '%lu' needs an argument of type 'unsigned long', but argument 3 has type 'int'
+FILE:8: warning: the format '%zu' needs an argument of type 'size_t', but argument 4 has type 'int'
+FILE:8: warning: the format '%jd' needs an argument of type 'intmax_t', but argument 5 has type 'int'
+FILE:8: warning: the format '%td' needs an argument of type 'ptrdiff_t', but argument 6 has type 'int'
+FILE:8: warning: the format '%lld' needs an argument of type 'long long', but argument 7 has type 'int'
+FILE:9: warning: the format '%hhd' needs an argument of type 'int', but argument 2 has type 'long'
+FILE:9: warning: the format '%hd' needs an argument of type 'int', but argument 3 has type 'long'
+FILE:9: warning: the format '%c' needs an argument of type 'int', but argument 4 has type 'long'
+FILE:10: warning: the format '%f' needs an argument of type 'double', but argument 2 has type 'int'
+FILE:10: warning: the format '%.2e' needs an argument of type 'double', but argument 3 has type 'long double'
+FILE:10: warning: the format '%la' needs an argument of type 'double', but argument 4 has type 'long'
+FILE:11: warning: the format '%s' needs an argument of type 'pointer to char', but argument 2 has type 'pointer to int'
+FILE:11: warning: the format '%s' needs an argument of type 'pointer to char', but argument 3 has type 'double'
+FILE:11: warning: the format '%p' needs an argument of type 'pointer to void', but argument 4 has type 'int'
+FILE:12: warning: the '*' in '%*d' needs an argument of type 'int', but argument 2 has type 'long'
+FILE:12: warning: the '*' in '%.*s' needs an argument of type 'int', but argument 4 has type 'long'
+FILE:13: warning: the format '%d' needs an argument of type 'int', but argument 2 has type 'struct s@3'
+FILE:13: warning: the format '%s' needs an argument of type 'pointer to char', but argument 3 has type 'struct s@3'
+FILE:14: warning: the format '%d' needs an argument of type 'int', but argument 2 has type '__int128'
+FILE:14: warning: the format '%ld' needs an argument of type 'long', but argument 3 has type '__int128'
+FILE:17: warning: the format '%d' needs an argument of type 'int', but argument 3 has type 'pointer to char'
+### format-count
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+int snprintf(char *b, unsigned long n, const char *format, ...)
+    __attribute__((format(printf, 3, 4)));
+void f(int i, char *b)
+{
+    printf("%d %d\n", i);
+    printf("%*d\n", i);
+    printf("%d\n", i, i);
+    printf("none\n", i, i);
+    snprintf(b, 9, "%s");
+    snprintf(b, 9, "%d", b);
+}
+>>>
+FILE:6: warning: the format '%d' has no argument
+FILE:7: warning: the format '%*d' has no argument
+FILE:8: warning: the call has 1 argument more than its format uses
+FILE:9: warning: the call has 2 arguments more than its format uses
+FILE:10: warning: the format '%s' has no argument
+FILE:11: warning: the format '%d' needs an argument of type 'int', but argument 4 has type 'pointer to char'
+### format-unknown
+typedef __builtin_va_list va_list;
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+int vprintf(const char *format, va_list ap) __attribute__((format(printf, 1, 0)));
+void f(int *i, long double ld, va_list ap)
+{
+    printf("%n", i);
+    printf("%d %Lf %d\n", 1, ld);
+    printf("%ls %lc\n", i, 1);
+    printf("%hf\n", 1.0);
+    printf("%hp\n", i);
+    printf("%5%\n");
+    printf("%1$d\n", 1);
+    printf("%y\n", 1);
+    printf("100%");
+    printf("%-+ #0123456789012345678901234567890q");
+    vprintf("%d %Lf\n", ap);
+}
+>>>
+FILE:6: warning: printf does not know the format '%n': it fails and prints nothing
+FILE:7: warning: printf does not know the format '%Lf': it fails and prints nothing
+FILE:8: warning: printf does not know the format '%ls': it fails and prints nothing
+FILE:9: warning: printf does not know the format '%hf': it fails and prints nothing
+FILE:10: warning: printf does not know the format '%hp': it fails and prints nothing
+FILE:11: warning: printf does not know the format '%5%': it fails and prints nothing
+FILE:12: warning: printf does not know the format '%1$': it fails and prints nothing
+FILE:13: warning: printf does not know the format '%y': it fails and prints nothing
+FILE:14: warning: printf does not know the format '%': it fails and prints nothing
+FILE:15: warning: printf does not know the format '%-+ #012345678901234...': it fails and prints nothing
+FILE:16: warning: printf does not know the format '%Lf': it fails and prints nothing
+### format-choice
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void f(int i, char *p)
+{
+    printf(i ? "%d\n" : "none\n", i);
+    printf(i ? "%d\n" : "%s\n", i);
+    printf(i ? "some\n" : "none\n", i);
+}
+>>>
+FILE:5: warning: the format '%s' needs an argument of type 'pointer to char', but argument 2 has type 'int'
+FILE:6: warning: the call has 1 argument more than its format uses
+### format-good -Wall
+typedef __builtin_va_list va_list;
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+int vprintf(const char *format, va_list ap) __attribute__((format(printf, 1, 0)));
+int scan(const char *format, ...) __attribute__((format(scanf, 1, 2)));
+int other(const char *format, ...);
+enum e { A };
+void f(int i, short h, unsigned char c, _Bool b, enum e e, float x, double d, const char *s,
+       unsigned char *u, void *v, int **pp, va_list ap, const char *format)
+{
+    printf("100%% %d %hd %hhu %d %d %c\n", i, h, c, b, e, c);
+    printf("%u %x %d\n", i, i, 1u);
+    printf("%ld %lld %zu %zd %jd %tu\n", 1LL, 1L, sizeof i, 1L, 1LL, 1UL);
+    printf("%f %lf %-+8.3e %G %a\n", x, d, x, d, x);
+    printf("%s %.3s %-*s %.*s\n", s, u, i, "x", h, "y");
+    printf("%s %p %p %p\n", v, pp, s, v);
+    printf("%s\n", (char *)0);
+    printf("\0%d");
+    printf(format, i);
+    vprintf("%d %s\n", ap);
+    scan("%d", s);
+    other("%s", i);
+    (void)sizeof printf("%s", i);
+}
+>>>
+### unset-simple
+int f(void)
+{
+    int total;
+
+    return total;
+}
+int g(const int *a, int n)
+{
+    int sum;
+
+    for (int i = 0; i < n; i++)
+        sum += a[i];
+    return sum;
+}
+int h(int n)
+{
+    int i, k;
+    int *p;
+
+    for (; i < n; i++)
+        *p = 1;
+    while (k-- > 0)
+        n++;
+    return n;
+}
+int first(int c)
+{
+    int x;
+
+    if (c)
+        return x + 1;
+    x = 2;
+    return x;
+}
+double d(void)
+{
+    double v, w = v;
+
+    return w;
+}
+>>>
+FILE:5: warning: 'total' is used here, but nothing has set it
+FILE:12: warning: 'sum' is used here, but nothing has set it
+FILE:20: warning: 'i' is used here, but nothing has set it
+FILE:21: warning: 'p' is used here, but nothing has set it
+FILE:22: warning: 'k' is used here, but nothing has set it
+FILE:31: warning: 'x' is used here, but nothing has set it
+FILE:37: warning: 'v' is used here, but nothing has set it
+### unset-left-out -Wall
+int c(void);
+void get(int *p);
+void use(int x);
+int two(int a, int b);
+int maybe(void)
+{
+    int x;
+
+    if (c())
+        x = 1;
+    return x;
+}
+void later_in_loop(int n)
+{
+    int x, y;
+
+    for (int i = 0; i < n; i++) {
+        if (i > 0)
+            use(x);
+        x = i;
+    }
+    for (;; y = 1) {
+        if (c())
+            continue;
+        use(y);
+    }
+}
+void address(void)
+{
+    int x;
+
+    get(&x);
+    use(x);
+}
+void address_later(void)
+{
+    int x;
+
+    while (c()) {
+        if (c())
+            use(x);
+        get(&x);
+    }
+}
+void branches(int k)
+{
+    int x;
+
+    switch (k) {
+    case 1:
+        x = 1;
+        break;
+    case 2:
+        use(x);
+    }
+}
+void jumps(void)
+{
+    int x, y;
+
+    goto in;
+back:
+    use(x);
+    return;
+in:
+    x = 1;
+    goto back;
+again:
+    ;
+    while (c()) {
+        use(y);
+    inside:
+        y = 2;
+    }
+    goto inside;
+}
+void unused(void)
+{
+    int x, y, z = z;
+    volatile int v;
+
+    (void)x;
+    (void)sizeof y;
+    use(v);
+    if (0)
+        use(y);
+    __asm__ volatile("" : "=r"(x));
+    use(x);
+}
+int order(void)
+{
+    int x;
+
+    return two(x, x = 1);
+}
+int aggregates(void)
+{
+    int a[2];
+    struct { int m; } s;
+
+    return a[0] + s.m;
+}
+>>>
+### unset-loops
+int c(void);
+void use(int x);
+void nested(int n)
+{
+    int sum;
+
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            sum += j;
+    do {
+        int inner;
+
+        if (c())
+            use(inner);
+        inner = 1;
+    } while (c());
+}
+>>>
+FILE:9: warning: 'sum' is used here, but nothing has set it
+FILE:14: warning: 'inner' is used here, but nothing has set it
+### return-default
+int f(int x)
+{
+    if (x)
+        return 1;
+}
+>>>
+### return-missing -Wall
+enum e { A, B };
+struct s { int a; };
+int one(int x)
+{
+    if (x)
+        return 1;
+}
+struct s two(void)
+{
+}
+static char *three(enum e x)
+{
+    switch (x) {
+    case A: return "a";
+    case B: return "b";
+    }
+}
+int four(int x)
+{
+    while (1) {
+        if (x)
+            break;
+    }
+}
+int five(int x)
+{
+    do {
+        if (x)
+            continue;
+        return 1;
+    } while (0);
+}
+int six(int x)
+{
+    if (x)
+        goto end;
+    return 1;
+end:
+    ;
+}
+char *(*seven)(enum e) = three;
+>>>
+FILE:3: warning: 'one' can reach its end without a 'return', but it returns 'int'
+FILE:8: warning: 'two' can reach its end without a 'return', but it returns 'struct s@2'
+FILE:11: warning: 'three' can reach its end without a 'return', but it returns 'pointer to char'
+FILE:18: warning: 'four' can reach its end without a 'return', but it returns 'int'
+FILE:25: warning: 'five' can reach its end without a 'return', but it returns 'int'
+FILE:33: warning: 'six' can reach its end without a 'return', but it returns 'int'
+### return-good -Wall
+_Noreturn void stop(void);
+void die(int code) __attribute__((noreturn));
+int c(void);
+int one(int x)
+{
+    if (x)
+        return 1;
+    else if (c())
+        return 2;
+    else
+        return 3;
+}
+int two(void)
+{
+    for (;;)
+        if (c())
+            return 1;
+}
+int three(void)
+{
+    while (1)
+        ;
+}
+int four(int x)
+{
+    switch (x) {
+    case 1: return 1;
+    default: die(1);
+    }
+}
+int five(int x)
+{
+    if (x)
+        goto end;
+    stop();
+end:
+    return 1;
+}
+int six(void)
+{
+    __builtin_unreachable();
+}
+int seven(int x)
+{
+    x ? stop() : die(2);
+}
+int eight(void)
+{
+    switch (sizeof(long)) {
+    case 4: return 4;
+    case 8: return 8;
+    }
+}
+int nine(int x)
+{
+    goto middle;
+start:
+    return x;
+middle:
+    x++;
+    goto start;
+}
+int ten(void)
+{
+    do {
+        if (c())
+            return 1;
+    } while (1);
+}
+void nothing(int x)
+{
+    if (x)
+        return;
+}
+int main(void)
+{
+}
+>>>
+### constant-return -Wall
+int c(void);
+int one(void)
+{
+    switch (sizeof(long)) {
+    case 8: return 8;
+    default: break;
+    }
+}
+int two(void)
+{
+    switch (sizeof(long)) {
+    default: break;
+    case 8: return 8;
+    }
+}
+int three(void)
+{
+    switch (sizeof(long)) {
+    case 4: return 4;
+    default: break;
+    }
+}
+int four(void)
+{
+    switch (sizeof(long)) {
+    case 8:
+        c();
+    default: break;
+    }
+}
+int five(void)
+{
+    switch (sizeof(long)) {
+    case 8:
+        switch (sizeof(int)) {
+        case 8: return 1;
+        default: return 2;
+        }
+    default: break;
+    }
+}
+int six(void)
+{
+    switch (sizeof(long)) {
+    default:
+        switch (sizeof(int)) {
+        case 8: break;
+        }
+        break;
+    case 4: return 1;
+    }
+}
+int seven(int x)
+{
+    if (x)
+        goto end;
+    switch (sizeof(long)) {
+    case 8: return 8;
+    default:
+    end: break;
+    }
+}
+>>>
+FILE:16: warning: 'three' can reach its end without a 'return', but it returns 'int'
+FILE:23: warning: 'four' can reach its end without a 'return', but it returns 'int'
+FILE:42: warning: 'six' can reach its end without a 'return', but it returns 'int'
+FILE:53: warning: 'seven' can reach its end without a 'return', but it returns 'int'
+### constant-unset -Wall
+int c(void);
+int one(void)
+{
+    int x;
+    if (sizeof(long) == 8)
+        return 8;
+    else if (x)
+        return 4;
+    else
+        return 0;
+}
+int two(void)
+{
+    int x;
+    if (sizeof(long) == 8) {
+        return 8;
+    } else {
+        if (x)
+            return 4;
+        else
+            return 0;
+    }
+}
+int three(void)
+{
+    int x;
+    if (c())
+        return 1;
+    else if (sizeof(long) == 8)
+        return 8;
+    else if (x)
+        return x;
+    else
+        return x;
+}
+int four(void)
+{
+    int x;
+    if (c())
+        return 1;
+    else if (x)
+        return 4;
+    else
+        return 0;
+}
+int five(void)
+{
+    int x;
+    if (sizeof(long) == 4)
+        return x;
+    else if (c())
+        return 1;
+    else
+        return x;
+}
+>>>
+FILE:41: warning: 'x' is used here, but nothing has set it
+FILE:54: warning: 'x' is used here, but nothing has set it
+### never-unset -Wall
+int c(void);
+_Noreturn void die(void);
+int one(void)
+{
+    int x;
+    if (sizeof(long) == 8)
+        return 8;
+    return x;
+}
+int two(int k)
+{
+    int x;
+    switch (k) {
+    case 1: return 1;
+    default: die();
+    }
+    return x;
+}
+int three(void)
+{
+    int x;
+    do {
+        return 1;
+    } while (x);
+    return x;
+}
+int four(void)
+{
+    int x;
+    for (;; x++) {
+        if (c())
+            return 1;
+        break;
+    }
+    while (1) {
+        if (c())
+            return 2;
+    }
+    return x;
+}
+int five(void)
+{
+    int x;
+    switch (sizeof(long)) {
+    case 4: return x;
+    case 8: return 8;
+    default: return x + 1;
+    }
+    return x + 2;
+}
+int six(int k)
+{
+    int x;
+    switch (k) {
+    case 1: return 1;
+    default: if (c()) break;
+        return 2;
+    }
+    return x;
+}
+int seven(void)
+{
+    int x;
+    do {
+        if (c())
+            continue;
+        return 1;
+    } while (x);
+    return 2;
+}
+int eight(void)
+{
+    int x;
+    for (; c(); x++) {
+        if (c())
+            continue;
+        return 1;
+    }
+    return 2;
+}
+int nine(void)
+{
+    int x, y;
+    while (1) {
+        if (c())
+            break;
+    }
+    if (x)
+        goto last;
+    return 1;
+last:
+    return y;
+}
+int ten(void)
+{
+    int x;
+    switch (sizeof(long)) {
+    case 8:
+        c();
+    default: return x;
+    }
+}
+>>>
+FILE:59: warning: 'x' is used here, but nothing has set it
+FILE:68: warning: 'x' is used here, but nothing has set it
+FILE:74: warning: 'x' is used here, but nothing has set it
+FILE:88: warning: 'x' is used here, but nothing has set it
+FILE:100: warning: 'x' is used here, but nothing has set it
+### switch-one-statement
+int one(void) { int x; switch (sizeof(long)) case 4: return x; return 0; }
+int one_braces(void) { int x; switch (sizeof(long)) { case 4: return x; } return 0; }
+int two(void) { int x; switch (sizeof(long)) case 8: return x; return 0; }
+int two_braces(void) { int x; switch (sizeof(long)) { case 8: return x; } return 0; }
+int three(void) { int x; switch (sizeof(long)) case 4: case 8: return x; return 0; }
+int three_braces(void) { int x; switch (sizeof(long)) { case 4: case 8: return x; } return 0; }
+int four(void) { int x; switch (sizeof(long)) case 8: case 4: return x; return 0; }
+int five(void) { int x; switch (sizeof(long)) case 4: case 2: return x; return 0; }
+int six(void) { int x; switch (sizeof(long)) default: return x; return 0; }
+int seven(void) { int x; switch (sizeof(long)) default: case 8: return x; return 0; }
+int eight(void) { int x; switch (sizeof(long)) case 4: { return x; } return 0; }
+int nine(void) { int x, y; switch (sizeof(long)) case 4: { return x; case 8: return y; } return 0; }
+int ten(int k) { int x; if (k) goto in; switch (sizeof(long)) case 4: in: return x; return 0; }
+int eleven(int k) { int x; switch (k) case 4: return x; return 0; }
+int twelve(int k) { int x; switch (k) return x; return 0; }
+int thirteen(int k) { int x; switch (k) if (k) return x; return 0; }
+int fourteen(int k) { int x; switch (sizeof(long)) case 4: if (k) return x; return 0; }
+int fifteen(int k) { int x; switch (sizeof(long)) case 8: if (k) return x; return 0; }
+int sixteen(int k) { int x; switch (sizeof(long)) case 4: do { k--; case 8: k += x; } while (k > 0); return k; }
+int seventeen(int k) { int x; switch (sizeof(long)) case 4: switch (k) { case 8: return x; } return 0; }
+int eighteen(int k) { int x; switch (sizeof(long)) case 4: while (k--) { if (k == 2) { again: return x; } } if (k) goto again; return 0; }
+int nineteen(void) { int x; switch (sizeof(long)) case 4: return 1; return x; }
+int twenty(void) { int x; switch (sizeof(long)) case 8: return 1; return x; }
+int twenty_one(void) { int x; switch (sizeof(long)) case 4: case 8: return 1; return x; }
+int twenty_two(int k) { int x; switch (k) case 8: return 1; return x; }
+int twenty_three(int k) { int x; switch (k) default: return 1; return x; }
+>>>
+FILE:3: warning: 'x' is used here, but nothing has set it
+FILE:4: warning: 'x' is used here, but nothing has set it
+FILE:5: warning: 'x' is used here, but nothing has set it
+FILE:6: warning: 'x' is used here, but nothing has set it
+FILE:7: warning: 'x' is used here, but nothing has set it
+FILE:9: warning: 'x' is used here, but nothing has set it
+FILE:10: warning: 'x' is used here, but nothing has set it
+FILE:12: warning: 'y' is used here, but nothing has set it
+FILE:14: warning: 'x' is used here, but nothing has set it
+FILE:18: warning: 'x' is used here, but nothing has set it
+FILE:19: warning: 'x' is used here, but nothing has set it
+FILE:22: warning: 'x' is used here, but nothing has set it
+FILE:25: warning: 'x' is used here, but nothing has set it
+### switch-into-loop -Wall
+int c(void);
+int one(int k) { int x; switch (k) do { return x; case 1: ; } while (0); return 0; }
+int two(int k) { int x; switch (k) do { k += x; case 1: ; } while (c()); return k; }
+int three(int k) { int x; switch (k) while (c()) { return x; case 1: ; } return 0; }
+int four(int k) { int x; switch (k) while (x) { case 1: return 1; } return 0; }
+int five(int k) { int x; switch (k) for (; x; ) { case 1: ; } return 0; }
+int six(int k) { int x; switch (k) for (;; k += x) { case 1: break; } return k; }
+int seven(int k) { int x; switch (k) if (x) { case 1: return 1; } return 0; }
+int eight(int k) { int x; switch (k) if (c()) { case 1: ; } else return x; return 0; }
+int nine(int k) { switch (k) do { if (c()) break; default: ; } while (1); }
+int ten(int k) { switch (k) do { if (c()) return 1; default: ; } while (1); }
+int eleven(int k) { switch (k) while (c()) { return 1; default: ; } }
+int twelve(int k) { switch (k) default: while (1) { case 1: return 2; } }
+int thirteen(int k) { int x; return k; goto end; end: return x; }
+int fourteen(int k) { int x; if (k) goto end; return k; end: return x; }
+int fifteen(int k) { int x; while (0) { again: k += x; } if (k) goto again; return k; }
+int sixteen(int k) { do { if (k) goto next; return 1; next: ; } while (0); }
+>>>
+FILE:3: warning: 'x' is used here, but nothing has set it
+FILE:4: warning: 'x' is used here, but nothing has set it
+FILE:6: warning: 'x' is used here, but nothing has set it
+FILE:10: warning: 'nine' can reach its end without a 'return', but it returns 'int'
+FILE:12: warning: 'eleven' can reach its end without a 'return', but it returns 'int'
+FILE:17: warning: 'sixteen' can reach its end without a 'return', but it returns 'int'
+### off -w -Wall
+int f(int x)
+{
+    int y;
+
+    if (x = 5)
+        return y;
+}
+>>>
+### off-error -Werror -w
+int f(int x)
+{
+    if (x = 5)
+        return 1;
+    return 0;
+}
+>>>
+### error -Werror
+int f(int x)
+{
+    int y;
+
+    if (x = 5)
+        return y;
+}
+>>> 1
+FILE:5: error: an assignment is used as a condition: write '==' to compare, or put it in parentheses (a warning, with -Werror)
+FILE:6: error: 'y' is used here, but nothing has set it (a warning, with -Werror)
+### error-none -Werror -Wall
+int f(int x)
+{
+    return x;
+}
+>>>

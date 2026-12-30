@@ -405,6 +405,34 @@ static uint64_t data_align(const struct decl *d, const struct type *t, uint64_t 
     return a;
 }
 
+/* The object's name for a message. */
+const char *data_name(const struct decl *d)
+{
+    return d->name != NULL ? d->name->name : "(compound literal)";
+}
+
+/* Counts `size` bytes of static data in pass 1; d is NULL for a string literal. 0, or -1
+ * after an error: this object alone is too large (cc_codegen() checks the sum). */
+static int count_data(struct cg *g, uint64_t size, const struct decl *d)
+{
+    struct cc_static *c = g->count;
+
+    if (c == NULL || g->emit)
+        return 0;
+    if (d != NULL && size > c->limit) {
+        cg_error(g, d->file, d->line, "'%s' is too large: %llu bytes, and the code and static "
+                 "data of one file have at most %llu", data_name(d), (unsigned long long)size,
+                 (unsigned long long)c->limit);
+        return -1;
+    }
+    c->total = size > UINT64_MAX - c->total ? UINT64_MAX : c->total + size;
+    if (d != NULL && size > c->largest_size) {
+        c->largest = d;
+        c->largest_size = size;
+    }
+    return 0;
+}
+
 /* The data object of d (type t, the entity's type), named sym. */
 struct ir_data *data_object(struct cg *g, struct decl *d, struct ir_sym *sym,
                             const struct type *t, int global, uint64_t min_align)
@@ -422,6 +450,8 @@ struct ir_data *data_object(struct cg *g, struct decl *d, struct ir_sym *sym,
     data->sym = sym;
     data->global = (unsigned char)global;
     data->size = cg_size(t);
+    if (count_data(g, data->size, d) < 0)
+        return NULL;
     data->align = data_align(d, t, min_align);
     is_const = (object_quals(t) & Q_CONST) != 0 && (object_quals(t) & Q_VOLATILE) == 0;
     tail = &data->items;
@@ -527,7 +557,7 @@ struct ir_sym *data_string(struct cg *g, const struct node *str, uint64_t size)
         return NULL;
     }
     bytes = ir_alloc(g, (size_t)size);
-    if (bytes == NULL)
+    if (bytes == NULL || count_data(g, size, NULL) < 0)
         return NULL;
     n = str->str->count;
     for (i = 0; i < n && (i + 1) * unit <= size; i++)

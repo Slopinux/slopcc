@@ -250,6 +250,7 @@ struct decl {
                                  no linkage: its struct ir_sym */
     unsigned cg_slot;         /* automatic object or parameter: its frame slot */
     unsigned cg_gen;          /* the function lowering cg and cg_slot were set in */
+    struct wvar *warn;        /* a local variable without an initializer (swarn.c) */
 };
 
 enum linkage { L_NONE, L_INTERNAL, L_EXTERNAL };
@@ -393,6 +394,9 @@ struct node {
     unsigned char known;      /* CK_ARITH: its value was computed (14e, sconst.c): the
                                  floating value's bits (sfval.c fv_encode) or the integer
                                  value in ival/ihi */
+    unsigned char reached;    /* N_LABEL: a goto that is reached leads here (swarn.c) */
+    unsigned char matched;    /* N_SWITCH: its value is constant and one of its cases has it */
+    unsigned char runs;       /* a statement: what of it can run, enum runs (swarn.c) */
     /* code generation (14d, ir.h) */
     void *cg;                 /* N_LABEL: its block in the function being lowered */
     unsigned cg_gen;          /* the function lowering cg was set in */
@@ -588,6 +592,11 @@ int sema_errors(const struct sema *s);
 int cc_dump_types(struct sema *s, struct cc_buf *out,
                   int (*flush)(void *ctx, const char *data, size_t len), void *ctx);
 
+/* swarn.c: warnings about an analysed translation unit without errors. */
+#define WARN_ALL   1u   /* -Wall: also what may be intended */
+#define WARN_ERROR 2u   /* -Werror: each warning is an error */
+void cc_warn(struct sema *s, unsigned flags);
+
 /* cgen.c: code generation (14d) for an analysed translation unit without errors:
  * x86-64 assembly text, or the IR as text (ir.h). `sanitize` selects the checks that
  * trap on undefined behaviour (14k, README §16, lcheck.c): SAN_UNDEFINED (the checks of
@@ -601,7 +610,17 @@ int cc_dump_types(struct sema *s, struct cc_buf *out,
 #define OPT_REGALLOC 4u   /* register allocation (opromote.c, ra.c) */
 #define OPT_ALL      (OPT_FOLD | OPT_DCE | OPT_REGALLOC)
 
-int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt, struct cc_buf *out,
+/* The bytes of the objects with static storage and the string literals, checked against
+ * what the assembler takes. */
+struct cc_static {
+    uint64_t limit;              /* the most bytes, code included */
+    uint64_t total;              /* what the translation unit has, without alignment gaps */
+    const struct decl *largest;  /* the largest object, NULL without one */
+    uint64_t largest_size;
+};
+
+int cc_codegen(struct sema *s, int dump_ir, unsigned sanitize, unsigned opt,
+               struct cc_static *count, struct cc_buf *out,
                int (*flush)(void *ctx, const char *data, size_t len), void *ctx);
 
 #endif

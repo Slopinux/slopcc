@@ -223,6 +223,8 @@ struct pp {
 
 /* diag.c */
 void pp_error_at(struct pp *pp, const char *file, unsigned line, const char *fmt, ...);
+void pp_warning_at(struct pp *pp, const char *file, unsigned line, int is_error,
+                   const char *msg);
 void pp_fatal_at(struct pp *pp, const char *file, unsigned line, const char *fmt, ...);
 void pp_error_tok(struct pp *pp, const struct tok *t, const char *fmt, ...);
 void pp_fatal_tok(struct pp *pp, const struct tok *t, const char *fmt, ...);

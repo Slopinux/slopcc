@@ -153,6 +153,23 @@ def build_cases(t):
     # an existing output is replaced
     t.expect("replaced-output", d, ["-O1", "hello.c"], new=["a.out"])
 
+    # The options for warnings go to slopcc, whose warnings change nothing else.
+    mistake = {"warn.c": "int main(void)\n{\n    int x;\n    if (x = 0)\n        return 1;\n"
+                         "    if (x = main())\n        return 2;\n    return 0;\n}\n",
+               "text.S": ".globl word\n.data\nword: .long 7\n"}
+    says = "warn.c:%d: %s: an assignment is used as a condition"
+    for options, status, lines in (([], 0, [(4, "warning")]), (["-w"], 0, []),
+                                   (["-Wextra"], 0, [(4, "warning")]),
+                                   (["-Wall"], 0, [(4, "warning"), (6, "warning")]),
+                                   (["-Werror"], 1, [(4, "error")]),
+                                   (["-Wall", "-Werror", "-w"], 0, [])):
+        name = "warnings" + "".join(options)
+        d = t.case(name, mistake)
+        rc, out, err = run([os.path.join(t.bin, "cc"), *options, "-o", "warn", "warn.c", "text.S"], d)
+        check(rc == status and out == "" and err.count("\n") == len(lines) and
+              all(says % line in err for line in lines), name, "status %d, %s" % (rc, err))
+        check(os.path.exists(os.path.join(d, "warn")) == (status == 0), name, "wrong output")
+
     # Several C files, two of one name, assembly source, an object and an archive, with
     # each option in both spellings.
     d = t.case("several", {
@@ -237,7 +254,7 @@ def error_cases(t):
 
     usage = "usage: cc [-c] "
     for option in ("-O2", "-O", "-Os", "-g", "-S", "-E", "-lm", "-L.", "-shared", "-static",
-                   "-Wall", "-std=c17", "-pthread", "-", "--help", "-cx"):
+                   "-Wno-all", "-Wformat", "-std=c17", "-pthread", "-", "--help", "-cx"):
         t.expect("unknown-option", d, [option, "good.c"], status=2,
                  says=["cc: unknown option: %s\n" % option, usage])
     for args, message in (

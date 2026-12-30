@@ -1174,7 +1174,8 @@ above); this entry is D-142, given by the managing agent, and is not renumbered.
   from a Fenwick tree of the sizes. The result is the same as evaluating every item in
   every pass (3,000 random relaxation programs gave byte-identical objects with both and
   with GNU `as`); a chain of n jumps that grow one per pass costs about n log n instead
-  of n². The work is bounded by `AS_MAX_RELAX_WORK` item evaluations (review round of
+  of n². A jump across more than 64 others is only looked at again while it is short: before,
+  the n `break`s of a `switch` cost n², and 20,000 cases reached the bound. The work is bounded by `AS_MAX_RELAX_WORK` item evaluations (review round of
   2026-12-12; before, every pass visited every item and a 21,000-jump chain of 2 MB
   reached the bound). The result is a fixed point but
   not always the smallest one (`tests/slopcc/as/obj/relax-order.s` keeps a near jump
@@ -3933,9 +3934,37 @@ request had taken that number.
   6. **Stages 2 and 3 build it**, because the package test compares the package with
      stage 2. The tools that make a stage are still four.
 - **Limits:** no `-l`, `-L`, shared libraries or other compilers' options: a build script
-  that passes `-O2`, `-g` or `-Wall` to `cc` gets a usage error.
+  that passes `-O2` or `-g` to `cc` gets a usage error (`-Wall` too, until slopcc-002).
 - **Evidence (2026-12-22, dev container under Rosetta, QEMU with TCG):** `slopcc-cc-test`
   702 checks, and 700 on stage 2's tools; `slopcc-selfhost` with `cc`: 321 files and 477
   commands the same at `-O0` and `-O1`; `slopcc-selfhost-compare-test` 26 planted
   differences; `run-test-slopcc-package` 57 checks in 98 s, so its deadline is now 420 s
   (D-081).
+
+## slopcc-002 — Which warnings slopcc has
+
+- **Date:** 2026-12-30 · **Status:** the agent's choices, for the owners to look at (issue #9).
+- **Problem:** `if (guess = 5)`, `printf("%s\n", 42)`, a variable that was never set and a missing
+  `return` compiled without a word, and `cc` refused `-Wall`.
+- **Choice:** README §22.
+  1. **On without an option** is what is almost certainly wrong: the format, the variable without
+     a value, and the assignment of a constant as a condition. GCC has these in `-Wall`, but a
+     beginner does not know that option. The rest needs `-Wall`.
+  2. **No warning rather than a wrong one.** A use of a variable is reported only if no way
+     through the program sets it before. GCC's `-Wmaybe-uninitialized` guesses; this does not.
+  3. **Formats are checked against sloplibc's `printf`**, not against C17: `%Lf` and `%n` are
+     correct C, but the call fails here. If `printf` learns one of them, `read_spec()` in
+     `swarn.c` has to learn it too.
+  4. **Only `-Wall`, `-Wextra`, `-Werror` and `-w`.** No option for a single warning, because
+     nobody has asked for one.
+  5. **A separate walk after the analysis.** So a warning cannot change the output.
+- **Replaces** the limit in slopcc-001 that `cc` refuses `-Wall`.
+- **Evidence (2026-12-30):** no warning with `-Wall` on the C sources of Slopinux and its
+  components. 20,000 random programs with loops, `switch`, `goto` and variables without a value
+  were run with random conditions: none of 24,882 warnings about a variable was wrong. For all
+  of them slopcc and GCC agreed whether a `return` is missing. After the review of the pull request
+  the random programs also have `else if`, and a `switch` over a constant, and a use that never runs
+  counts as a wrong warning too: none in 27,443 warnings for 20,000 programs. After the second review
+  they also have a `switch` whose body is one statement without braces, or a loop or `if` with a `case`
+  inside: none in 24,375 warnings for 20,000 programs. One analysis, `reach_body()`, now says for both
+  warnings what can run.

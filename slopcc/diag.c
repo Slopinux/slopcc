@@ -1,6 +1,7 @@
 /*
  * Diagnostics and allocation helpers. Every diagnostic is one line
- * `FILE:LINE: error: MESSAGE` (the presumed location after #line). An error lets the
+ * `FILE:LINE: error: MESSAGE` (the presumed location after #line), or `warning` instead of
+ * `error`, which stops nothing. An error lets the
  * preprocessor continue so that later errors are reported too; a fatal error, the
  * memory limit and the PP_MAX_ERRORS-th error stop it: every token reader then
  * returns end of input.
@@ -75,6 +76,16 @@ void pp_error_at(struct pp *pp, const char *file, unsigned line, const char *fmt
     va_start(ap, fmt);
     report(pp, file, line, R_ERROR, fmt, ap);
     va_end(ap);
+}
+
+/* A warning, which changes nothing else; with is_error (-Werror) an error. */
+void pp_warning_at(struct pp *pp, const char *file, unsigned line, int is_error,
+                   const char *msg)
+{
+    if (is_error)
+        pp_error_at(pp, file, line, "%s (a warning, with -Werror)", msg);
+    else if (!pp->fatal && pp->diag != NULL)
+        (void)fprintf(pp->diag, "%s:%u: warning: %s\n", file, line, msg);
 }
 
 void pp_fatal_at(struct pp *pp, const char *file, unsigned line, const char *fmt, ...)

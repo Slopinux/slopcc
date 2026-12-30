@@ -89,6 +89,17 @@ static void check_cases(struct sema *s, struct switch_ctx *sw)
     }
 }
 
+static int has_case(const struct switch_ctx *sw, struct cint v)
+{
+    size_t i;
+
+    for (i = 0; i < sw->ncases; i++) {
+        if (ci_eq(sw->cases[i].value, v))
+            return 1;
+    }
+    return 0;
+}
+
 static void switch_stmt(struct sema *s, struct node *n)
 {
     struct switch_ctx sw;
@@ -110,8 +121,10 @@ static void switch_stmt(struct sema *s, struct node *n)
     stmt(s, n->b);
     s->breaks--;
     s->sw = sw.outer;
-    if (!is_error(sw.type))
+    if (!is_error(sw.type)) {
         check_cases(s, &sw);
+        n->matched = c->cst == CK_INT && c->cerr == CE_NONE && has_case(&sw, node_value(c));
+    }
 }
 
 static void case_label(struct sema *s, struct node *n)

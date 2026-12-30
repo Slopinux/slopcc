@@ -16,6 +16,9 @@ repository root:
   tests/slopcc/sema/gcc-differences.cases
       programs where slopcc differs from GCC by the owner's decision: `>>> accept` or
       `>>> reject LINE` is slopcc's verdict; sema_sources.py checks GCC's opposite one
+  tests/slopcc/sema/warnings.cases
+      `### NAME [OPTION...]`, a correct program, then `>>>` with the exit status if it is
+      not 0, and the exact warnings, often none; -S must give the same text as with -w
 
 and generated cases: the command line of -fsyntax-only and --dump-types, -o, and the
 limits and sizes semantic analysis must handle without a crash, a hang, a deep
@@ -57,7 +60,9 @@ USAGE = ("usage: slopcc -E [-P] [-I dir] [-D name[=value]] [-U name] [-o out] fi
          "       -fsanitize=undefined,float-cast-overflow -fsanitize-trap=all: "
          "-S, -c and --dump-ir add the checks\n"
          "       -O1 (or -O): -S, -c and --dump-ir optimise; -O0 (the default) does not; "
-         "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n")
+         "--opt-passes=fold,dce,regalloc selects the transformations of -O1\n"
+         "       -Wall: more warnings; -Wextra: accepted, adds none; -Werror: warnings are "
+         "errors; -w: no warnings\n")
 DEPTH = 1024
 
 checks = 0
@@ -137,6 +142,39 @@ def constraints(binary, cases):
         check(rc == 1 and out == "" and err == want,
               "%s constraint %s (--dump-types)" % (os.path.basename(binary), name),
               "status %d\n--- stdout:\n%s--- stderr:\n%s" % (rc, out[:500], err))
+
+
+def warning_cases():
+    """sema/warnings.cases: (name, options, source, status, warnings)."""
+    out = []
+    for block in re.split(r"^### ", read(os.path.join(CASES, "warnings.cases")), flags=re.M)[1:]:
+        head, rest = block.split("\n", 1)
+        source, status, expected = re.split(r"^>>>(.*)\n", rest, flags=re.M)
+        name, *options = head.split()
+        out.append((name, options, source, int(status or 0), expected))
+    return out
+
+
+def warnings(binary, cases):
+    b = os.path.basename(binary)
+    d = os.path.join(SCRATCH, b, "warnings")
+    os.makedirs(d, exist_ok=True)
+    for name, options, source, status, expected in cases:
+        path = os.path.join(d, name + ".c")
+        write(path, source)
+        want = expected.replace("FILE", path)
+        rc, out, err = run(binary, ["-fsyntax-only", *options, path])
+        check(rc == status and out == "" and err == want, "%s warnings %s" % (b, name),
+              "status %d\n--- stderr:\n%s--- expected:\n%s" % (rc, err, want))
+        rc, quiet, err = run(binary, ["-S", "-w", "-o", "/dev/stdout", path])
+        check(rc == 0 and quiet != "" and err == "", "%s warnings %s: -w" % (b, name), err)
+        rc, out, err = run(binary, ["-S", *options, "-o", "/dev/stdout", path])
+        check(rc == status and out == ("" if status else quiet) and err == want,
+              "%s warnings %s: the output of -S" % (b, name), "status %d\n%s" % (rc, err))
+        # the modes that do not warn take the options
+        for mode in ("-E", "--dump-tree", "--dump-types", "--dump-ir"):
+            rc, out, err = run(binary, [mode, *options, path])
+            check(rc == 0 and out != "" and err == "", "%s warnings %s: %s" % (b, name, mode), err)
 
 
 def difference_cases(path):
@@ -390,19 +428,22 @@ def main():
     cases = constraint_cases()
     good = valid_cases()
     diff = difference_cases(os.path.join(CASES, "gcc-differences.cases"))
+    warned = warning_cases()
     ntypes = 0
     for b in BINARIES:
         ntypes = type_cases(b)
         constraints(b, cases)
         valid(b, good)
         differences(b, diff)
+        warnings(b, warned)
         generated(b)
     if failures:
         print("slopcc-sema-test: FAIL (%d of %d checks)" % (failures, checks))
         return 1
     print("slopcc-sema-test: PASS (%d checks: %d analysed-tree cases, %d constraint cases, %d "
-          "valid programs, %d recorded differences from GCC and the generated cases, "
-          "each on slopcc and slopcc-ubsan)" % (checks, ntypes, len(cases), len(good), len(diff)))
+          "valid programs, %d recorded differences from GCC, %d warning cases and the "
+          "generated cases, each on slopcc and slopcc-ubsan)"
+          % (checks, ntypes, len(cases), len(good), len(diff), len(warned)))
     return 0
 
 
