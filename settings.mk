@@ -26,6 +26,24 @@ else
 sloplibc-copy-test:
 endif
 
+# slophello, which the suites of the packages build with slopcc: its source and its recipe, as its release has
+# them. slophello.sums has the SHA-256 of each file. Git ignores the copies.
+SLOPHELLO_RELEASE := https://raw.githubusercontent.com/Slopinux/slophello/v1.0.2
+SLOPHELLO_FILES   := $(shell sed 's/.*  //' slophello.sums)
+$(SLOPHELLO_FILES) &: slophello.sums
+	@set -eu; while read -r sum file; do \
+	    case $$file in slophello/recipe/*) url=$${file#*/} ;; *) url=$$file ;; esac; \
+	    url=$(SLOPHELLO_RELEASE)/$$url; \
+	    mkdir -p "$${file%/*}"; $(GET); \
+	done <slophello.sums
+slopcc-packages-test: $(SLOPHELLO_FILES)
+
+.PHONY: slophello-copy-test
+CHECK_TARGETS += slophello-copy-test
+slophello-copy-test: $(SLOPHELLO_FILES)
+	@sha256sum --check --strict --quiet slophello.sums
+	@echo "slophello-copy-test: PASS"
+
 # build/bin/cc looks for the library beside its own directory.
 CC_ROOT_FILES += $(LIBDIR)/libsloplibc.a
 
@@ -106,7 +124,7 @@ PACKAGE_SUITE := a2704eb9d17bf61a36c3a387ea1585ae7dd02751 https://github.com/Slo
                  tests/spam/slopcc-package.rs
 SYSTEM_MAKE = $(MAKE) --no-print-directory -C build/slopinux BUILD=$(CURDIR)/build/slopinux/build
 .PHONY: system system-check system-stage2 system-stage2-opt
-system:
+system: $(SLOPHELLO_FILES)
 	@set -eu; export GIT_CONFIG_GLOBAL=/dev/null; read -r commit url <slopinux.commit; \
 	case $$url in https://*) ;; *) echo "slopinux.commit: not an https address" >&2; exit 1 ;; esac; \
 	[ $${#commit} -eq 40 ] || { echo "slopinux.commit: not a full commit ID" >&2; exit 1; }; \
@@ -120,10 +138,11 @@ system:
 	git checkout --quiet "$$1" -- "$$3"
 	@rm -rf build/slopinux/slopcc build/slopinux/tests/slopcc \
 	    build/slopinux/spam/recipes/slopcc build/slopinux/spam/recipes/slopcc-bootstrap \
-	    build/slopinux/spam/recipes/slophello
+	    build/slopinux/spam/recipes/slophello build/slopinux/slophello/recipe
 	@cp -pR slopcc build/slopinux/
 	@cp -pR tests/slopcc build/slopinux/tests/
-	@cp -pR spam/recipes/slopcc spam/recipes/slopcc-bootstrap spam/recipes/slophello build/slopinux/spam/recipes/
+	@cp -pR spam/recipes/slopcc spam/recipes/slopcc-bootstrap build/slopinux/spam/recipes/
+	@cp -pR slophello/recipe slophello/slophello.c build/slopinux/slophello/
 	@cp -p scripts/slopcc-stage2.mk scripts/count-insns.sh scripts/qemu-insn-count.c \
 	    scripts/make-slopcc-packages.py build/slopinux/scripts/
 

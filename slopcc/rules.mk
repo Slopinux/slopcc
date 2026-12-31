@@ -440,8 +440,8 @@ $(SLOPCC_SLOPHELLO): $(SLOPCC2)-O0/.built slophello/slophello.c $(ELF_AUDIT)
 	@mv $@.new $@
 
 $(SLOPCC_PACKAGES)/SHA256SUMS: $(SLOPCC2)-O0/.built $(SLOPCC_SLOPHELLO) LICENSE \
-        slophello/slophello.c $(ELF_AUDIT) scripts/make-slopcc-packages.py \
-        $(SCRIPTS)/release.py $(wildcard spam/recipes/*/*)
+        slophello/slophello.c slophello/recipe/build.sh.in slophello/recipe/package.toml.in \
+        $(ELF_AUDIT) scripts/make-slopcc-packages.py $(SCRIPTS)/release.py $(wildcard spam/recipes/*/*)
 	@$(PYTHON) $(SCRIPTS)/slopcc-build.py verify $(SLOPCC2)-O0 --name slopcc-packages
 	@mkdir -p $(LOGS)
 	@for t in slopcc slopas slopld sloparc cc; do \

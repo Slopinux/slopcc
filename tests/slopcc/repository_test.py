@@ -9,7 +9,8 @@ The first builds the release, and then checks that
 
   - only scripts/make-slopcc-packages.py decides which version a release has
   - a changed build rule makes the tools of the release again
-  - the copy of sloplibc follows the SDK, git ignores it and `make clean` deletes it
+  - the files of slophello are those that slophello.sums pins
+  - the copy of sloplibc follows the SDK, git ignores it and `make clean` deletes it, and slophello's files too
 
 The second pins SLOPLIBC in a sloplibc.lock: then slopcc must be compiled and linked with that one.
 Until slopcc had its own repository, split-test.py in Slopinux/slopinux tested all this.
@@ -79,6 +80,8 @@ def copy(name):
     if (ROOT / "build" / archive).exists():
         (out / "build").mkdir()
         shutil.copy2(ROOT / "build" / archive, out / "build")
+    if (ROOT / "slophello").exists():
+        shutil.copytree(ROOT / "slophello", out / "slophello")
     return out
 
 
@@ -127,6 +130,36 @@ def test_rules(out):
         os.utime(out / name, ns=(times.st_atime_ns, times.st_mtime_ns))
 
 
+def test_slophello(out):
+    sums, source = out / "slophello.sums", out / "slophello/slophello.c"
+    pinned, right = sums.read_text(), source.read_bytes()
+    # curl without the network: the release has the recipe in another directory than the copy.
+    tools = out / "build/tools"
+    tools.mkdir()
+    (tools / "curl").write_text(f"""#!/bin/sh
+for url; do :; done
+path=${{url#*/v*/}}
+case $path in recipe/*) path=slophello/$path ;; esac
+while [ "$1" != --output ]; do shift; done
+echo "$path" >>"$FETCHED"
+cp "{ROOT}/$path" "$2"
+""")
+    (tools / "curl").chmod(0o755)
+    fetched = out / "build/fetched"
+    variables = {"PATH": f"{tools}:{os.environ['PATH']}", "FETCHED": str(fetched)}
+    source.write_bytes(right + b"/* changed */\n")
+    status, output = make(out, "slophello-copy-test", **variables)
+    check(status != 0 and not fetched.exists(), f"a changed copy of slophello passes: {output}")
+    sums.write_text(pinned.replace(digest(ROOT / "slophello/slophello.c"), "0" * 64))
+    status, output = make(out, "slophello-copy-test", **variables)
+    check(status != 0 and "slophello-copy-test: PASS" not in output and fetched.exists(),
+          f"another file than the pinned one is taken: {output}")
+    sums.write_text(pinned)
+    status, output = make(out, "slophello-copy-test", **variables)
+    check(status == 0 and "slophello-copy-test: PASS" in output and source.read_bytes() == right,
+          f"slophello's files are not fetched again: {output}")
+
+
 def test_copy(out):
     listed, copied = out / "sdk/source/sloplibc/objects.mk", out / "sloplibc/objects.mk"
     sums, old, newer = out / "sdk/SHA256SUMS", digest(listed), "# a newer SDK\n"
@@ -139,7 +172,8 @@ def test_copy(out):
           f"the copy of sloplibc is old: {output}")
     check(git(out, "status", "--porcelain") == "", "git sees a generated file")
     status, output = make(out, "clean")
-    check(status == 0 and not any((out / name).exists() for name in ("build", "sdk", "sloplibc")),
+    check(status == 0 and not any((out / name).exists() for name in
+                                 ("build", "sdk", "sloplibc", "slophello")),
           f"make clean left something: {output}")
 
 
@@ -176,6 +210,7 @@ def main():
         out = copy("repository")
         test_version(out)
         test_rules(out)
+        test_slophello(out)
         test_copy(out)
     shutil.rmtree(out)
     print(f"repository-test: PASS ({checks} checks)")

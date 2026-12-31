@@ -15,7 +15,7 @@
 
 COMPONENT := slopcc
 # Copies that settings.mk makes beside build/ and sdk/. Git ignores them.
-GENERATED := sloplibc
+GENERATED := sloplibc slophello
 # What slopcc needs from other repositories. A missing pin is refused, even if what it names
 # is still here: a new clone could not build.
 PINS := sdk.lock
