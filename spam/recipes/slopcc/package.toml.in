@@ -3,13 +3,13 @@
 [package]
 name = "slopcc"
 version = "@VERSION@"
-description = "Slopinux's C17 compiler, assembler, linker and archiver, with the C library to build against"
+description = "Slopinux's C17 compiler, assembler, linker and archiver"
 license = "MIT"
 maintainer = "The Slopinux contributors"
 architecture = ["x86_64"]
 
 [dependencies]
-runtime = []
+runtime = ["sloplibc"]
 build = ["slopcc-bootstrap"]
 optional = []
 

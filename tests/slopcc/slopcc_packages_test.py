@@ -32,6 +32,7 @@ TREE = WORK / "case"
 MAKEBUILD = WORK / "make-build"
 PACKAGES = MAKEBUILD / "slopcc-packages"
 SOURCES = "sloplibc/include/stdio.h sloplibc/include/sys/types.h"
+RECIPE = "recipes/slophello/package.toml"
 TOOLS = ("slopcc", "slopas", "slopld", "sloparc", "cc")
 
 failures = []
@@ -58,11 +59,6 @@ def make_good_tree():
         path = stage2 / "bin" / tool
         path.write_bytes(f"stage-2 {tool}\n".encode())
         path.chmod(0o755)
-    (stage2 / "lib").mkdir()
-    (stage2 / "lib" / "libsloplibc.a").write_bytes(b"fake libsloplibc.a\n")
-    start = stage2 / "obj" / "sloplibc" / "arch" / "x86_64" / "start.o"
-    start.parent.mkdir(parents=True)
-    start.write_bytes(b"fake start.o\n")
     slophello = WORK / "fake-slophello"
     slophello.write_bytes(b"fake slophello\n")
     rc, out = run([
@@ -82,7 +78,7 @@ def make_good_tree():
 
 
 def verify(tree):
-    return run([*shlex.split(PYTHON), SCRIPT, tree, "--verify", "--sources", SOURCES])
+    return run([*shlex.split(PYTHON), SCRIPT, tree, "--verify"])
 
 
 def make_slopcc_packages():
@@ -206,17 +202,21 @@ def main():
     case("changed payload", changed_payload,
          ["packages/slopcc/payload/bin/slopcc", "differs from SHA256SUMS"])
 
-    def missing_header(tree):
-        return move_aside(tree, "packages/slopcc/payload/include/sys/types.h")
+    def missing_manifest(tree):
+        return move_aside(tree, "packages/slopcc/package.toml")
 
-    case("missing header", missing_header,
-         ["packages/slopcc/payload/include/sys/types.h", "missing"])
+    case("missing manifest", missing_manifest, ["packages/slopcc/package.toml", "missing"])
 
-    def changed_library(tree):
-        return replace_bytes(tree, "packages/slopcc/payload/lib/libsloplibc.a", flip_last)
+    # The C library has a package of its own (D-261).
+    def library(tree):
+        path = tree / "packages/slopcc/payload/lib"
+        path.mkdir()
+        (path / "libsloplibc.a").write_bytes(b"fake libsloplibc.a\n")
+        return lambda: shutil.rmtree(path)
 
-    case("changed library", changed_library,
-         ["packages/slopcc/payload/lib/libsloplibc.a", "differs from SHA256SUMS"])
+    case("library in the package", library,
+         ["packages/slopcc/payload/lib: unexpected directory",
+          "packages/slopcc/payload/lib/libsloplibc.a: unexpected file"])
 
     def changed_recipe_source(tree):
         rel = "recipes/slophello/sources/slophello-0.1.0.tar.gz"
@@ -244,13 +244,13 @@ def main():
          ["packages/slopcc-bootstrap/payload/bin/slopcc", "mode is 0644", "expected 0755"])
 
     def wrong_data_mode(tree):
-        rel = "packages/slopcc/payload/lib/start.o"
+        rel = RECIPE
         path = tree / rel
         path.chmod(0o755)
         return lambda: path.chmod(0o644)
 
     case("executable data file", wrong_data_mode,
-         ["packages/slopcc/payload/lib/start.o", "mode is 0755", "expected 0644"])
+         [RECIPE, "mode is 0755", "expected 0644"])
 
     def wrong_dir_mode(tree):
         path = tree / "packages/slopcc/payload/bin"

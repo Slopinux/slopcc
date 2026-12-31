@@ -3,7 +3,7 @@
 
 OUT/packages/NAME/{package.toml,payload/} is a prepared tree for `spam package`:
   slopcc-bootstrap  the four tools of stage 2, the starting package
-  slopcc            the four tools and cc, libsloplibc.a, start.o and sloplibc's headers
+  slopcc            the four tools and cc; the C library is in the package sloplibc (D-261)
   slophello         slophello built with those tools, as its recipe does it
 OUT/recipes/NAME/{package.toml,build.sh,sources/} is a recipe for `spam build`, for the
 last two; run-test-slopcc-package builds both inside Slopinux and requires the content of
@@ -29,10 +29,9 @@ import release
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPES = ROOT / "spam" / "recipes"
-VERSIONS = {"slopcc": "0.1.3", "slophello": "0.1.0"}  # of the packages with a recipe
+VERSIONS = {"slopcc": "0.2.0", "slophello": "0.1.0"}  # of the packages with a recipe
 TOOLS = ("slopcc", "slopas", "slopld", "sloparc")   # of the starting package
 PROGRAMS = (*TOOLS, "cc")                           # of the slopcc package
-INCLUDE = "sloplibc/include/"
 
 
 def words(names):
@@ -43,16 +42,8 @@ def words(names):
     return "\\\n" + lines.replace("\n", " \\\n")
 
 
-def expected_files(sources):
+def expected_files():
     """The prepared tree's relative paths and modes, except SHA256SUMS."""
-    if sources is None:
-        include = ROOT / "sloplibc" / "include"
-        headers = sorted(p.relative_to(include).as_posix()
-                         for pattern in ("*.h", "*/*.h") for p in include.glob(pattern)
-                         if p.is_file())
-    else:
-        headers = sorted({name.removeprefix(INCLUDE) for name in sources.split()
-                          if name.startswith(INCLUDE)})
     files = {}
 
     def add(path, mode=0o644):
@@ -66,10 +57,6 @@ def expected_files(sources):
     add("packages/slopcc/package.toml")
     for tool in PROGRAMS:
         add(f"packages/slopcc/payload/bin/{tool}", 0o755)
-    add("packages/slopcc/payload/lib/libsloplibc.a")
-    add("packages/slopcc/payload/lib/start.o")
-    for header in headers:
-        add(f"packages/slopcc/payload/include/{header}")
     add("packages/slophello/package.toml")
     add("packages/slophello/payload/bin/slophello", 0o755)
     for name, version in VERSIONS.items():
@@ -79,12 +66,9 @@ def expected_files(sources):
     return files
 
 
-def verify(out, sources):
+def verify(out):
     """Return the problems of a prepared tree: paths, modes, checksums and SHA256SUMS."""
-    try:
-        expected = expected_files(sources)
-    except OSError as error:
-        return [f"cannot determine expected tree: {error}"]
+    expected = expected_files()
     if out.is_symlink() or not out.is_dir():
         return [f"{out}: not a prepared-tree directory"]
     expected_regular = {**expected, "SHA256SUMS": 0o644}
@@ -208,12 +192,12 @@ def main():
         raise SystemExit(f"{args.out}: not a prepared-tree directory")
     out = args.out.resolve()
     if args.verify:
-        problems = verify(out, args.sources)
+        problems = verify(out)
         if problems:
             for problem in problems:
                 print(f"slopcc-packages: verify: {problem}", file=sys.stderr)
             raise SystemExit(1)
-        count = len(expected_files(args.sources)) + 1
+        count = len(expected_files()) + 1
         print(f"slopcc-packages: verified {count} files in {args.out}")
         return
     required = [("--stage2", args.stage2), ("--slophello", args.slophello),
@@ -230,8 +214,6 @@ def main():
 
     license_text = (ROOT / "LICENSE").read_bytes()
     sources = {name: (ROOT / name).read_bytes() for name in args.sources.split()}
-    headers = {name.removeprefix("sloplibc/"): content for name, content in sources.items()
-               if name.startswith(INCLUDE)}
     programs = {f"bin/{tool}": (args.stage2 / "bin" / tool).read_bytes() for tool in PROGRAMS}
     tools = {f"bin/{tool}": programs[f"bin/{tool}"] for tool in TOOLS}
     objects = {"SLOPLIBC": words(o.removesuffix(".o") for o in args.sloplibc.split())}
@@ -249,10 +231,7 @@ def main():
     package("slopcc-bootstrap",
             (RECIPES / "slopcc-bootstrap" / "package.toml").read_text(), tools, {})
     manifest = recipe("slopcc", {"LICENSE": license_text, **sources}, objects)
-    library = {"lib/libsloplibc.a": args.stage2 / "lib/libsloplibc.a",
-               "lib/start.o": args.stage2 / "obj/sloplibc/arch/x86_64/start.o"}
-    package("slopcc", manifest, programs,
-            {**headers, **{name: path.read_bytes() for name, path in library.items()}})
+    package("slopcc", manifest, programs, {})
     manifest = recipe("slophello", {
         "LICENSE": license_text,
         "slophello.c": (ROOT / "slophello" / "slophello.c").read_bytes()})
