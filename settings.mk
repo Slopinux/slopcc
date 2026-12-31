@@ -103,7 +103,7 @@ release: slopcc-packages sloplibc-copy-test
 # The rules above, in a copy of this repository.
 .PHONY: repository-test repository-library-test
 CHECK_TARGETS += repository-test
-repository-test: sdk/component.mk
+repository-test: sdk/component.mk $(SLOPHELLO_FILES)
 	@BUILD="$(BUILD)" MAKE="$(MAKE_COMMAND)" CC="$(CC)" LD="$(LD)" PYTHON="$(PYTHON)" \
 	    $(PYTHON) -B tests/slopcc/repository_test.py
 

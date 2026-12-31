@@ -57,8 +57,12 @@ here have the rest.
   `settings.mk`, in a copy of this repository. It makes the release. Then `SLOPCC_VERSION`, given in
   three ways, must not change it, and another `RELEASE_VERSION`, or packages made with another version,
   must be refused (Slopinux/slopinux#552). Each of six newer build rules must make the tools of the
-  release again. The copy of `sloplibc` must follow a newer SDK, and `make clean` must delete it. About
-  35 s. Not as root, because `spam package` refuses root.
+  release again. A changed file of slophello must be noticed, another one than `slophello.sums` pins must be
+  refused, and then the right one fetched again; `curl` is a stand-in there. The copy of `sloplibc` must follow a
+  newer SDK, and `make clean` must delete it and slophello's files. About 35 s. Not as root, because `spam package`
+  refuses root.
+- `make slophello-copy-test` (part of `make check`) — `slophello/`, which make fetches from slophello's release, has
+  the SHA-256 in `slophello.sums`.
 - `make repository-library-test` (part of `make system-check`) — a `sloplibc.lock` with the `sloplibc`
   of the checkout of Slopinux/slopinux: then exactly its files must be in `sloplibc/`, and `slopas` must
   link the library made from them, not the SDK's. About 5 s.
