@@ -697,6 +697,14 @@ static unsigned call_value(struct cg *g, struct node *e, unsigned *agg_addr)
             args[k] = 0;
         }
     }
+    if (chk_on(g, SAN_UNDEFINED) && ft->proto == FN_PROTOTYPE) {
+        struct decl *p = ft->params;
+
+        /* after all arguments, as GCC: one of them may end the program */
+        for (arg = e->b, k = first; arg != NULL && p != NULL; arg = arg->next, p = p->next, k++)
+            if (p->not_null)
+                chk_require(g, CC_NE, args[k], ir_const(g, IT_I64, 0));
+    }
     if (first) {
         struct ir_mem m;
 

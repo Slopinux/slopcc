@@ -514,12 +514,12 @@ struct type *composite(struct sema *s, struct type *a, struct type *b)
         }
         /* a parameter changes only if the composite of the unqualified types differs
          * from a's (the qualifiers of a parameter are not part of the function type,
-         * 6.7.6.3p15); copies are made only then */
+         * 6.7.6.3p15) or only b has it as [static N]; copies are made only then */
         for (pa = a->params, pb = b->params; pa != NULL && pb != NULL && !changed;
              pa = pa->next, pb = pb->next) {
             struct type *ua = unqual(s, pa->type);
 
-            changed = composite(s, ua, unqual(s, pb->type)) != ua;
+            changed = composite(s, ua, unqual(s, pb->type)) != ua || pb->not_null > pa->not_null;
         }
         if (!changed && composite(s, a->base, b->base) == a->base)
             return a;
@@ -535,6 +535,7 @@ struct type *composite(struct sema *s, struct type *a, struct type *b)
             d->next = NULL;
             ct = composite(s, ua, unqual(s, pb->type));
             d->type = ct == ua ? pa->type : ct;
+            d->not_null |= pb->not_null;
             tail->next = d;
             tail = d;
         }
@@ -683,6 +684,7 @@ static int check_params(struct sema *s, struct type *t, const char *file, unsign
             ok = -1;
             continue;
         }
+        d->not_null = d->type->kind == TY_ARRAY && d->type->array_static;
         d->type = param_adjust(s, d->type);
         d->duration = SD_AUTO;
         if (d->align != NULL) {

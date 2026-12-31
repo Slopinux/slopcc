@@ -221,6 +221,7 @@ struct decl {
     unsigned char bitfield;   /* member: a bit-field (also zero-width) */
     unsigned char bpacked;    /* bit-field: placed as a packed one */
     unsigned char adjusted;   /* parameter: array and function types adjusted */
+    unsigned char not_null;   /* parameter: declared as [static N] (6.7.6.3p7) */
     unsigned char evaluated;  /* enumerator: `value` holds its value */
     unsigned bit;             /* bit-field: first bit in the byte at `offset` */
     unsigned bwidth;          /* bit-field: width */

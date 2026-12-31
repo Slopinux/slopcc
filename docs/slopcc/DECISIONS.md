@@ -3968,3 +3968,17 @@ request had taken that number.
   they also have a `switch` whose body is one statement without braces, or a loop or `if` with a `case`
   inside: none in 24,375 warnings for 20,000 programs. One analysis, `reach_body()`, now says for both
   warnings what can run.
+
+## slopcc-003 — A null argument for `a[static N]` traps with the UBSan checks
+
+- **Date:** 2026-12-31 · **Status:** proposed for review (issue #7).
+- **Problem:** README §16 said that slopcc needs no `nonnull` check, because it knows no such attribute. But GCC gives
+  every parameter `a[static N]` that attribute, and Slopinux has such parameters, for example `login_verify` in
+  `slopuser`. So their UBSan builds with slopcc did not find a null pointer that those with GCC find.
+- **Choice:** before the call, after all arguments, each argument for such a parameter is compared with null. C17
+  6.7.6.3p7 asks for more: the pointer must give access to at least N elements. No compiler can check that at run
+  time without the size of the object.
+- **Stricter than GCC in two cases:** calls through a pointer to a function, and a `static` that only a later
+  declaration has. The rule of C17 is about the parameter, and slopcc has the composite type of all visible declarations.
+- **Changes** choice 8 of D-150 in this one point.
+- **Alternatives:** only what GCC checks, which needs a second rule about the first declaration.
