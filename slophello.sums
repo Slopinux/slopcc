@@ -1,0 +1,3 @@
+bf638e443ae09fe623475f488047eafb5ca04174f18eda75898f572e1f6c3ac2  slophello/slophello.c
+970a5b9c5d5cae31b276e36f437f30054176c392c2347891a0fda03e36bb9377  slophello/recipe/build.sh.in
+fecb206a2c21013d26e07b7462696dc6bd9e08f0560b57a370df69f9a7726237  slophello/recipe/package.toml.in

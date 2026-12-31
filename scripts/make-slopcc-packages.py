@@ -28,7 +28,8 @@ import textwrap
 import release
 
 ROOT = Path(__file__).resolve().parents[1]
-RECIPES = ROOT / "spam" / "recipes"
+RECIPES = {"slopcc": ROOT / "spam/recipes/slopcc", "slopcc-bootstrap": ROOT / "spam/recipes/slopcc-bootstrap",
+           "slophello": ROOT / "slophello/recipe"}  # the last one is from its release
 VERSIONS = {"slopcc": "0.2.0", "slophello": "0.1.0"}  # of the packages with a recipe
 TOOLS = ("slopcc", "slopas", "slopld", "sloparc")   # of the starting package
 PROGRAMS = (*TOOLS, "cc")                           # of the slopcc package
@@ -222,19 +223,20 @@ def main():
                                       for o in getattr(args, tool).split())
 
     def recipe(name, files, lists=None):
-        return release.write_recipe(out / "recipes" / name, RECIPES / name, VERSIONS[name],
+        return release.write_recipe(out / "recipes" / name, RECIPES[name], VERSIONS[name],
                                     files, lists)
 
     def package(name, manifest, programs, files):
         release.write_tree(out / "packages" / name, manifest, programs, files)
 
     package("slopcc-bootstrap",
-            (RECIPES / "slopcc-bootstrap" / "package.toml").read_text(), tools, {})
+            (RECIPES["slopcc-bootstrap"] / "package.toml").read_text(), tools, {})
     manifest = recipe("slopcc", {"LICENSE": license_text, **sources}, objects)
     package("slopcc", manifest, programs, {})
+    # The recipe compiles the second one. The suite in the image has recipes of its own for the first.
+    source = (ROOT / "slophello/slophello.c").read_bytes()
     manifest = recipe("slophello", {
-        "LICENSE": license_text,
-        "slophello.c": (ROOT / "slophello" / "slophello.c").read_bytes()})
+        "LICENSE": license_text, "slophello.c": source, "slophello/slophello.c": source})
     package("slophello", manifest, {"bin/slophello": args.slophello.read_bytes()}, {})
 
     sums = release.sums(out)

@@ -23,7 +23,7 @@ in Slopinux/slopinux; here it runs in `make system-check`.
 | A | `slopcc-test`, `slopcc-parse-test`, `slopcc-sema-test`, `slopcc-sema-diff`, `slopcc-run-test`, `slopcc-codegen-test`, `slopcc-codegen-fuzz` and `-opt`, `slopcc-float-consts`, `slopcc-abi-matrix`, `slopas-test`, `slopas-fuzz`, `slopld-test`, `slopld-fuzz`, `slopcc-cc-test`, `slopcc-ubsan-test`, `slopcc-ubsan-fuzz`, `slopcc-opt-test`, `slopcc-opt-gain`, `qemu-insn-count-test`, `slopcc-stage2`, `slopcc-stage3`, `slopcc-selfhost`, `slopcc-selfhost-compare-test`, `slopcc-stage-ir`, `slopcc-limits-test` | the SDK, with `sloplibc`'s source | here |
 | B | `slopcc-diff`, `slopcc-parse`, `slopcc-sema`, `slopcc-codegen-sources`, `slopcc-ubsan-sources`, `slopas-diff`, `slopld-diff`, `sloparc-test`, `slopcc-libc-math`, `slopcc-ubsan-libc` | the components' sources, build rules and GCC-built files, as test input: a checkout of Slopinux/slopinux at a pinned commit | here |
 | B | `slopcc-fuzz`, `slopcc-parse-fuzz`, `slopcc-sema-fuzz` | the same sources as seeds; they also pass without them, with fewer seeds | here |
-| B | `slopcc-packages`, `slopcc-packages-test` | `scripts/make-slopcc-packages.py`, `spam/recipes/`, `slophello.c` | here |
+| B | `slopcc-packages`, `slopcc-packages-test` | `scripts/make-slopcc-packages.py`, `spam/recipes/`, and slophello's source and recipe from its release (`slophello.sums`) | here |
 | B | `slopcc-libc-stage2`; `slopcc-opt-suites`, the two stage 2 jobs and `slopcc-stage2-suites-check` | the slopcc build in that checkout; the suites they run | here |
 | C | `slopcc-libc`, `slopcc-libc-test`, `slopcc-libc-compare`, `slopcc-libc-compare-test`, `slopcc-build-check-test`, `slopcc-pinned-test`, `recipe-compiler-test`, `slopcc-libc-repro`, `slopcc-libc-opt`, `slopcc-slopsh-opt-test`, `slopcc-components-test` and `-ubsan-test` with every `*-slopcc` host suite, every `run-test-*-slopcc`, `run-test-slopcc-package`, `slopsh-spam-path-test`, `slopsh-left-out-test` | the components, their suites and images, and one slopcc | Slopinux/slopinux, with a pinned `slopcc` package once there is one there |
 
@@ -57,8 +57,12 @@ here have the rest.
   `settings.mk`, in a copy of this repository. It makes the release. Then `SLOPCC_VERSION`, given in
   three ways, must not change it, and another `RELEASE_VERSION`, or packages made with another version,
   must be refused (Slopinux/slopinux#552). Each of six newer build rules must make the tools of the
-  release again. The copy of `sloplibc` must follow a newer SDK, and `make clean` must delete it. About
-  35 s. Not as root, because `spam package` refuses root.
+  release again. A changed file of slophello must be noticed, another one than `slophello.sums` pins must be
+  refused, and then the right one fetched again; `curl` is a stand-in there. The copy of `sloplibc` must follow a
+  newer SDK, and `make clean` must delete it and slophello's files. About 35 s. Not as root, because `spam package`
+  refuses root.
+- `make slophello-copy-test` (part of `make check`) — `slophello/`, which make fetches from slophello's release, has
+  the SHA-256 in `slophello.sums`.
 - `make repository-library-test` (part of `make system-check`) — a `sloplibc.lock` with the `sloplibc`
   of the checkout of Slopinux/slopinux: then exactly its files must be in `sloplibc/`, and `slopas` must
   link the library made from them, not the SDK's. About 5 s.

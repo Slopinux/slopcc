@@ -7204,7 +7204,7 @@ that library with the starting package and links its programs with it, but does 
 ### Using the compiler in a recipe
 
 Name both in `package.toml` (`[dependencies]` with `build = ["slopcc@>=0.1.2", "sloplibc"]`) and write full
-paths in the script, as `spam/recipes/slophello/build.sh.in` does:
+paths in the script, as [the recipe of slophello](https://github.com/Slopinux/slophello/blob/v1.0.2/recipe/build.sh.in) does:
 
 ```sh
 /deps/slopcc/bin/slopcc -c -I/deps/sloplibc/include -o hello.o hello.c
