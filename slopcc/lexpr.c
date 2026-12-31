@@ -570,6 +570,15 @@ static struct decl *direct_callee(const struct node *f)
     return NULL;
 }
 
+/* Whether f names the function that is called: also as `*f` or `&f`. */
+static int names_function(const struct node *f)
+{
+    while ((f->kind == N_UNARY && (f->op == P_STAR || f->op == P_AMP)) ||
+           (f->kind == N_CONV && f->op == CV_FUNC))
+        f = f->a;
+    return direct_callee(f) != NULL;
+}
+
 /* Whether evaluating e plainly changes no object: names, constants and operators on
  * them. Anything else (calls, assignments, builtins, ...) may. */
 static int changes_nothing(const struct node *e)
@@ -697,7 +706,9 @@ static unsigned call_value(struct cg *g, struct node *e, unsigned *agg_addr)
             args[k] = 0;
         }
     }
-    if (chk_on(g, SAN_UNDEFINED) && ft->proto == FN_PROTOTYPE) {
+    /* Only with the name of the function: through a pointer it may be another one, which has no
+     * [static N] and takes a null pointer. */
+    if (chk_on(g, SAN_UNDEFINED) && ft->proto == FN_PROTOTYPE && names_function(e->a)) {
         struct decl *p = ft->params;
 
         /* after all arguments, as GCC: one of them may end the program */

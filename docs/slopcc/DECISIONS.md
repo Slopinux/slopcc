@@ -3978,7 +3978,11 @@ request had taken that number.
 - **Choice:** before the call, after all arguments, each argument for such a parameter is compared with null. C17
   6.7.6.3p7 asks for more: the pointer must give access to at least N elements. No compiler can check that at run
   time without the size of the object.
-- **Stricter than GCC in two cases:** calls through a pointer to a function, and a `static` that only a later
-  declaration has. The rule of C17 is about the parameter, and slopcc has the composite type of all visible declarations.
+- **Only calls that name the function**, `f(p)`, `(*f)(p)` and `(&f)(p)`. Behind a pointer the function that is called
+  can be another one, whose parameter is `char *p` and which takes a null pointer: the two types are compatible, and
+  `c ? a : b` even has the merged type of both. The rule of C17 is about the function that is called, so a check there
+  would stop correct programs (found in the review of #13).
+- **Stricter than GCC in one case:** a `static` that only a later declaration has. All declarations are of the same
+  function, and slopcc has the composite type of the visible ones.
 - **Changes** choice 8 of D-150 in this one point.
 - **Alternatives:** only what GCC checks, which needs a second rule about the first declaration.
