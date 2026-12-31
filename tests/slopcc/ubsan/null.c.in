@@ -4,7 +4,12 @@
  * the member access itself needs an object), not for &*p (6.5.3.2p3: neither operator
  * is evaluated) or the decay of *p to a pointer to its first element. p[i] is *(p + i):
  * the address checked is p + i, not null when i is not zero, so np[1] faults instead.
- * Null pointer arithmetic is pointer-overflow.c.in's. */
+ * Null pointer arithmetic is pointer-overflow.c.in's.
+ *
+ * -fsanitize=nonnull-attribute, only for a parameter `a[static N]`: a null pointer cannot
+ * give access to the first of N elements (6.7.6.3p7). GCC does not look at a later declaration
+ * that is no definition. A call through a pointer is not checked: the function that is called
+ * may be another one, without [static N]. */
 #include "ubcase.h"
 
 struct s2 { int a; int b; };
@@ -99,3 +104,62 @@ CASE(offsetof_wrap, ok, same, ok) { return (long)&((struct off *)-8)->in.x; }
 CASE(const_null_access, trap, same, sigsegv) { return ((struct off *)0)->l; }
 CASE(const_null_var_index, trap, ok, ok) { return (long)&((struct off *)0)->a[vi(1)]; }
 CASE(cast_null_member_addr, trap, same, ok) { return (long)&((struct off *)vp(0))->l; }
+
+/* a parameter [static N] and a null argument */
+static int st4(const char p[static 4]) { return p == vp(NULL); }
+static int st_defined(const char *p);
+static int st_defined(const char p[static 4]) { return p == vp(NULL); }
+static int st_late(const char *p);
+static int st_late(const char p[static 4]);
+static int st_first(const char p[static 4]);
+static int st_first(const char *p) { return p == vp(NULL); }
+static int st_rows(int m[static 2][3]) { return m == vp(NULL); }
+static int st_second(int n, const char p[const static 4]) { return n + (p == vp(NULL)); }
+static int st_two(const char p[static 1], int x) { return x + (p == vp(NULL)); }
+static int st_plain(const char p[4]) { return p == vp(NULL); }
+static int st_accepts(const char *p) { return p == vp(NULL); }
+static int (*st_pointer)(const char p[static 4]) = st4;
+static int (*st_wider)(const char p[static 4]) = st_accepts;
+static int (*st_other)(const char *p) = st_accepts;
+static struct s2 st_struct(int n, const char p[static 4])
+{
+    struct s2 r = { n, p == vp(NULL) };
+    return r;
+}
+static int st_late(const char *p) { return p == vp(NULL); }
+static int st_exit(void) { *np() = 1; return 0; }
+static char st_array[4];
+
+CASE(static_param, trap, same, ok) { return st4(vp(NULL)); }
+CASE(static_param_constant, trap, same, ok) { return st4(NULL); }
+CASE(static_param_star_call, trap, same, ok) { return (*st4)(vp(NULL)); }
+CASE(static_param_address_call, trap, same, ok) { return (&st4)(vp(NULL)); }
+CASE(static_param_star_pointer, ok, same, ok) { return (*st_pointer)(vp(NULL)); }
+CASE(static_param_rows, trap, same, ok) { return st_rows(vp(NULL)); }
+CASE(static_param_second, trap, same, ok) { return st_second(1, vp(NULL)); }
+CASE(static_param_struct_result, trap, same, ok) { return st_struct(1, vp(NULL)).b; }
+CASE(static_param_first_declaration, trap, same, ok) { return st_first(vp(NULL)); }
+CASE(static_param_definition, trap, same, ok) { return st_defined(vp(NULL)); }
+CASE(static_param_later_declaration, trap, ok, ok) { return st_late(vp(NULL)); }
+CASE(static_param_pointer, ok, same, ok) { return st_pointer(vp(NULL)); }
+CASE(static_param_pointer_to_other_ok, ok, same, ok) { return st_wider(vp(NULL)); }
+CASE(static_param_conditional_second_ok, ok, same, ok) { return (0 ? st_pointer : st_other)(vp(NULL)); }
+CASE(static_param_conditional_first_ok, ok, same, ok) { return (1 ? st_other : st_pointer)(vp(NULL)); }
+CASE(static_param_conditional_runtime_ok, ok, same, ok)
+{
+    return (vi(0) ? st_pointer : st_other)(vp(NULL)) + (vi(1) ? st_other : st_pointer)(vp(NULL));
+}
+CASE(static_param_conditional_names_ok, ok, trap, ok)   /* GCC checks although st_accepts is called */
+{
+    return (vi(0) ? st4 : st_accepts)(vp(NULL));
+}
+CASE(static_param_after_conditional, trap, same, ok)   /* the name st_accepts got nothing from st4 */
+{
+    return (vi(1) ? st4 : st_accepts)(st_array) + st_accepts(vp(NULL)) + st4(vp(NULL));
+}
+CASE(static_param_after_arguments, trap, same, sigsegv) { return st_two(vp(NULL), st_exit()); }
+CASE(static_param_array_ok, ok, same, ok) { return st4(st_array) + st_second(1, st_array); }
+CASE(static_param_pointer_ok, ok, same, ok) { return st_pointer(vp(st_array)) + st_rows(vp(st_array)); }
+CASE(static_param_struct_ok, ok, same, ok) { return st_struct(1, vp(st_array)).b; }
+CASE(static_param_size_ok, ok, same, ok) { return sizeof st4(NULL); }
+CASE(static_param_without_ok, ok, same, ok) { return st_plain(vp(NULL)); }

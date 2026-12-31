@@ -5012,7 +5012,8 @@ The checks `-fsanitize=undefined` enables in GCC 16 for C, and
 | `enum` | 6.7.2.2p4 | no | GCC checks it in C++ only. In C an enumerated type is compatible with an integer type and every value of that type is a value of the enum |
 | `object-size` | 6.5.6p8 | no | needs the size of the object a pointer points into, which GCC takes from its optimiser's object-size analysis; slopcc has none before 14l. GCC catches `*(arr + 4)` this way (`bounds.c.in` `arr_plus_ok`, `notchecked.c.in` `object_size`) |
 | `vla-bound` | 6.7.6.2p5 | no | slopcc has no variable length arrays (`__STDC_NO_VLA__`, 14c) |
-| `nonnull-attribute`, `returns-nonnull-attribute` | GCC | no | slopcc refuses the `nonnull` and `returns_nonnull` attributes (unknown attribute) and no Slopinux source uses them |
+| `nonnull-attribute` | 6.7.6.3p7 | only `[static N]` | a null argument for a parameter that is declared as `a[static N]`, in a call that names the function, after all arguments are evaluated (slopcc-003). slopcc refuses the attribute `nonnull` (unknown attribute), and no Slopinux source uses it |
+| `returns-nonnull-attribute` | GCC | no | slopcc refuses the attribute `returns_nonnull`, and no Slopinux source uses it |
 | `vptr` | — | no | C++ only |
 
 Not part of `-fsanitize=undefined` and refused: `float-divide-by-zero` (Annex F
@@ -5044,6 +5045,8 @@ time and traps. GCC folds `+ - *` overflow of constants silently and traps the r
 | the pointer of an `__atomic_*` builtin, and of an `_Atomic` object read or assigned as `*p`, null or misaligned | trap | no trap (a null pointer is a SIGSEGV) | GCC's sanitizer does not look at the atomic builtins, and turns `*p` of an `_Atomic` type into one first; D-150 choices 21 and 22 |
 | an `_Atomic _Bool` whose byte is 2, read | trap | no trap | the same; D-150 choice 22 |
 | `*(long *)((char *)q + 1)` with `q` aligned (a constant offset) | trap | no trap | GCC moves the offset into the access and tests `q` alone, a miss (found 2026-12-20) |
+| a null argument for `a[static N]` if only a later declaration that is no definition has `static` | trap | no trap | GCC looks at the first declaration and the definition; slopcc-003 |
+| `(c ? f : g)(0)` where only `f` has `a[static N]` and `g` is called | no trap | trap | a correct call; GCC takes the merged type of both functions; slopcc-003 |
 | `static struct bf s = { .u3 = 9.0 };` (out of a bit-field's range) | compile-time error | warning, saturated value | a static initializer is a constant expression (D-150 choice 11) |
 
 ### The thread features with the checks
