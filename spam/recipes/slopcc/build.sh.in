@@ -1,8 +1,9 @@
 #!/bin/slopsh
 # slopsh-version: 1
 #
-# Builds slopcc, slopas, slopld, sloparc and cc, and the C library they are linked with, from
-# source, with the tools of the starting package and nothing else (D-219). No optimisation:
+# Builds slopcc, slopas, slopld, sloparc and cc from source, with the tools of the starting
+# package and nothing else (D-219). The C library they are linked with is built here too and
+# not installed: the package sloplibc has it (D-261). No optimisation:
 # the result must be byte for byte stage 2 of the ordinary build. The file lists, in link
 # order, are the ordinary build's: `make slopcc-packages` fills them in.
 set -eu
@@ -11,7 +12,7 @@ start=/deps/slopcc-bootstrap/bin
 obj=/build/obj
 cd /build/src/slopcc-@VERSION@
 mkdir -p "$obj/sloplibc/src" "$obj/sloplibc/arch/x86_64" "$obj/slopcc" \
-    "$DESTDIR/bin" "$DESTDIR/lib" "$DESTDIR/include"
+    "$DESTDIR/bin"
 
 # compile NAME: NAME.c or NAME.S becomes $obj/NAME.o, once
 compile() {
@@ -26,14 +27,14 @@ compile() {
     fi
 }
 
-# library NAME...: lib/libsloplibc.a of these objects, in this order
+# library NAME...: $obj/libsloplibc.a of these objects, in this order
 library() {
     for name; do
         compile "$name"
         shift
         set -- "$@" "$obj/$name.o"
     done
-    "$start/sloparc" rcs "$DESTDIR/lib/libsloplibc.a" "$@"
+    "$start/sloparc" rcs "$obj/libsloplibc.a" "$@"
 }
 
 # program TOOL NAME...: bin/TOOL of slopcc/NAME..., linked in this order
@@ -46,12 +47,11 @@ program() {
         set -- "$@" "$obj/slopcc/$name.o"
     done
     "$start/slopld" -static -o "$DESTDIR/bin/$tool" "$@" \
-        "$DESTDIR/lib/start.o" "$DESTDIR/lib/libsloplibc.a"
+        "$obj/sloplibc/arch/x86_64/start.o" "$obj/libsloplibc.a"
     echo "built $tool"
 }
 
 compile sloplibc/arch/x86_64/start
-cp "$obj/sloplibc/arch/x86_64/start.o" "$DESTDIR/lib/start.o"
 library @SLOPLIBC@
 echo "built libsloplibc.a"
 program slopcc @SLOPCC@
@@ -59,12 +59,3 @@ program slopas @SLOPAS@
 program slopld @SLOPLD@
 program sloparc @SLOPARC@
 program cc @CC@
-
-cd sloplibc/include
-for header in *.h; do
-    cp "$header" "$DESTDIR/include/$header"
-done
-for header in */*.h; do
-    mkdir -p "$DESTDIR/include/${header%/*}"
-    cp "$header" "$DESTDIR/include/$header"
-done

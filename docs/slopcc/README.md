@@ -7194,25 +7194,27 @@ choices of D-219 await the owners.
 
 | Package | Content | Made by |
 |---|---|---|
-| `slopcc-bootstrap` 0.1.1 | `bin/`: stage 2's slopcc, slopas, slopld and sloparc | the ordinary build; `spam package` signs it |
-| `slopcc` 0.1.3 | `bin/`: the four tools and `cc` (§21); `lib/`: `libsloplibc.a`, `start.o`; `include/`: sloplibc's headers | `spam build` from source, with `slopcc-bootstrap` |
-| `slophello` 0.1.0 | `bin/slophello` | `spam build` from source, with `slopcc` |
+| `slopcc-bootstrap` 0.1.2 | `bin/`: stage 2's slopcc, slopas, slopld and sloparc | the ordinary build; `spam package` signs it |
+| `slopcc` 0.2.0 | `bin/`: the four tools and `cc` (§21). It needs the package `sloplibc`, which has the C library | `spam build` from source, with `slopcc-bootstrap` |
+| `slophello` 0.1.0 | `bin/slophello` | `spam build` from source, with `slopcc` and `sloplibc` |
+
+Up to 0.1.3 the C library was in the package `slopcc` itself (D-261). The recipe of `slopcc` still compiles
+that library with the starting package and links its programs with it, but does not install it.
 
 ### Using the compiler in a recipe
 
-Name it in `package.toml` (`[dependencies]` with `build = ["slopcc@>=0.1.2,<0.2.0"]`) and write full
+Name both in `package.toml` (`[dependencies]` with `build = ["slopcc@>=0.1.2", "sloplibc"]`) and write full
 paths in the script, as `spam/recipes/slophello/build.sh.in` does:
 
 ```sh
-/deps/slopcc/bin/slopcc -c -I/deps/slopcc/include -o hello.o hello.c
+/deps/slopcc/bin/slopcc -c -I/deps/sloplibc/include -o hello.o hello.c
 /deps/slopcc/bin/slopld -static -o "$DESTDIR/bin/hello" hello.o \
-    /deps/slopcc/lib/start.o /deps/slopcc/lib/libsloplibc.a
+    /deps/sloplibc/lib/start.o /deps/sloplibc/lib/libsloplibc.a
 ```
 
-The lower limit is the first release whose C library has what the recipe needs. The upper one is there
-because 0.2.0 will not have the library any more (D-261). The twelve recipes that D-277 names ask for
-exactly this. `slopfetch` and `slophello` still ask for any `slopcc`, until step 3 of D-261 changes
-them.
+Such a recipe works with every `slopcc` from 0.1.2 on. One from before the package `sloplibc` names
+`/deps/slopcc/lib` and `/deps/slopcc/include`, which 0.2.0 does not have. It has to ask for `slopcc@<0.2.0`
+(D-277).
 
 ### `make slopcc-packages`
 
@@ -7226,7 +7228,7 @@ Audits stage 2's four tools and `cc`, then writes `build/slopcc-packages/`
 - `SHA256SUMS` of all of it.
 
 Every invocation of the phony target verifies the tree after the `SHA256SUMS` rule, even
-when `SHA256SUMS` already exists (`make-slopcc-packages.py --verify --sources ...`): the
+when `SHA256SUMS` already exists (`make-slopcc-packages.py --verify`): the
 expected paths, file and directory modes, every digest and the exact sorted
 `SHA256SUMS` entries, with missing or unexpected files, directories, symlinks and
 entries refused nonzero and named. `make slopcc-packages-test` (in `make check`;
@@ -7277,8 +7279,8 @@ The guest has QEMU's default 256 MiB of memory.
 
 ### Not done in 14n
 
-- Publishing: a key holder does it (326.b). `slopcc` 0.1.0, 0.1.1 and 0.1.2 and
-  `slopcc-bootstrap` 0.1.0 are in the live `dev` repository
+- Publishing: a key holder does it (326.b). `slopcc` 0.1.0 to 0.1.3 and
+  `slopcc-bootstrap` 0.1.0 and 0.1.1 are in the live `dev` repository
   ([LIVE-REPO.md](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)).
 - `slopcc` does not link (`cc` does, §21), and recipes cannot find it by name (D-219, 322.a).
 
@@ -7313,7 +7315,7 @@ slopld -static -o OUTPUT OBJECT... ROOT/lib/start.o ROOT/lib/libsloplibc.a
 ```
 
 - **Where ROOT is:** the kernel's `/proc/self/exe` says, so links to `cc`, such as those of
-  a SPAM profile, do not matter. The `slopcc` package has this layout. In the build tree
+  a SPAM profile, do not matter. The `slopcc` package had this layout up to 0.1.3. In the build tree
   `build/bin/cc` finds `build/include` (a link to `sloplibc/include`) and
   `build/lib/start.o`, which `make slopcc` puts there for it.
 - **Without a C library in ROOT** (neither `lib/start.o` nor `lib/libsloplibc.a`) `cc` takes it
@@ -7322,8 +7324,8 @@ slopld -static -o OUTPUT OBJECT... ROOT/lib/start.o ROOT/lib/libsloplibc.a
   `/deps` of a build. The directory, its `lib/` and its `include/` must belong to root or to
   `cc`'s owner, and nobody else may write to them; `cc` does not check what is below. If it finds
   no library that it may use, a failed run ends with a note: no C library was found, or which
-  directory was not used and why. This is for a later `slopcc` package that depends on
-  `sloplibc` (D-261); the present one has the library itself.
+  directory was not used and why. Since `slopcc` 0.2.0, which
+  depends on the package `sloplibc` (D-261), this is how `cc` finds it in a profile and in a build.
 - **Order:** the caller's `-I` directories are searched before the library's; the linker
   gets the files in the order of the command line, sloplibc last.
 - **Intermediate files** are files in memory, as in `slopcc -c` (§15): nothing is left

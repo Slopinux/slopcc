@@ -458,8 +458,7 @@ $(SLOPCC_PACKAGES)/SHA256SUMS: $(SLOPCC2)-O0/.built $(SLOPCC_SLOPHELLO) LICENSE 
 	    --sloparc "$(call SLOPCC_PACKAGES_OBJS,$(SLOPARC_OBJS))" \
 	    --cc "$(call SLOPCC_PACKAGES_OBJS,$(CC_COMMAND_OBJS))"
 slopcc-packages: $(SLOPCC_PACKAGES)/SHA256SUMS
-	@$(SLOPCC_MAKE_PACKAGES) --verify \
-	    --sources "$(SLOPCC2_SRCS) $(SLOPCC2_HEADERS)"
+	@$(SLOPCC_MAKE_PACKAGES) --verify
 
 # Regression test for #402: the prepared-tree verifier must reject missing or changed
 # payloads, unexpected paths and wrong modes, and pass again when they are restored.

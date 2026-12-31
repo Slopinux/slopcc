@@ -44,7 +44,8 @@ $(eval $(call BOOT_TEST,slopcc,tests/slopcc/boot.sl,slopcc slopas slopld sloparc
 # scripts/make-slopcc-packages.py prepares them, each in its own directory of build/release
 # laid out as release.py does it. The version is in that script, and nothing given to make may
 # change it (#552). slopcc is also tried as an update from version 0.0.0; the starting package
-# has no recipe.
+# has no recipe. slopcc needs the package sloplibc (D-261), which the trial gets from the library
+# that stage 2 built, with the headers beside it.
 override RELEASE_VERSION := $(shell sed -n 's/^VERSIONS = {"slopcc": "\([0-9.]*\)".*/\1/p' \
                                 scripts/make-slopcc-packages.py)
 
@@ -67,6 +68,9 @@ release: slopcc-packages sloplibc-copy-test
 	    SLOPCC_VERSION=0.0.0 slopcc-packages
 	$(call LAY_OUT,$(BUILD)/previous-packages,build/previous,slopcc)
 	$(call LAY_OUT,$(SLOPCC_PACKAGES),build/release,slopcc slopcc-bootstrap)
+	@rm -rf build/beside
+	@umask 022; PYTHONPATH=$(SDK) $(PYTHON) -B scripts/make-trial-library.py $(SLOPCC2)-O0 \
+	    build/beside/sloplibc
 	@for part in tree recipe; do \
 	    grep -qxF 'version = "$(RELEASE_VERSION)"' build/release/slopcc/$$part/package.toml || { \
 	        echo "release: slopcc/$$part/package.toml does not have version $(RELEASE_VERSION)" >&2; \
@@ -75,7 +79,7 @@ release: slopcc-packages sloplibc-copy-test
 	done
 	@cd build/release && sha256sum slopcc/SHA256SUMS slopcc-bootstrap/SHA256SUMS >SHA256SUMS
 	@$(PYTHON) $(SDK)/release.py try build/release/slopcc $(SDK)/bin/spam \
-	    --previous build/previous/slopcc
+	    --previous build/previous/slopcc --beside build/beside/sloplibc
 	@$(PYTHON) $(SDK)/release.py try build/release/slopcc-bootstrap $(SDK)/bin/spam
 
 # The rules above, in a copy of this repository.
@@ -96,10 +100,10 @@ repository-library-test: system
 # slopinux.commit is one line: the full ID of a commit there, by which git checks what it
 # fetches, and the address. The user's global git settings may not turn that into
 # another one. The + of the recipes below shares the jobs of make -j.
-# PACKAGE_SUITE is one file of a later commit there. At slopinux.commit that suite has the versions of
-# the two packages written in it, and the later one reads them from the packages. The rest of that
-# commit cannot be used here: it removed slopcc/ and its suites (D-278).
-PACKAGE_SUITE := 67074477ca39b42225e42ccc45fc9b1862d15b47 tests/spam/slopcc-package.rs
+# PACKAGE_SUITE is one file from spam's own repository: a commit, the address and the file. The one
+# at slopinux.commit wants the C library in slopcc's package, which 0.2.0 does not have (D-261).
+PACKAGE_SUITE := a2704eb9d17bf61a36c3a387ea1585ae7dd02751 https://github.com/Slopinux/spam.git \
+                 tests/spam/slopcc-package.rs
 SYSTEM_MAKE = $(MAKE) --no-print-directory -C build/slopinux BUILD=$(CURDIR)/build/slopinux/build
 .PHONY: system system-check system-stage2 system-stage2-opt
 system:
@@ -112,13 +116,14 @@ system:
 	    git fetch --quiet --depth 1 "$$url" "$$commit"; \
 	git checkout --quiet --force --detach "$$commit"; \
 	set -- $(PACKAGE_SUITE); \
-	git cat-file -e "$$1^{commit}" 2>/dev/null || git fetch --quiet --depth 1 "$$url" "$$1"; \
-	git checkout --quiet "$$1" -- "$$2"
+	git cat-file -e "$$1^{commit}" 2>/dev/null || git fetch --quiet --depth 1 "$$2" "$$1"; \
+	git checkout --quiet "$$1" -- "$$3"
 	@rm -rf build/slopinux/slopcc build/slopinux/tests/slopcc \
-	    build/slopinux/spam/recipes/slopcc build/slopinux/spam/recipes/slopcc-bootstrap
+	    build/slopinux/spam/recipes/slopcc build/slopinux/spam/recipes/slopcc-bootstrap \
+	    build/slopinux/spam/recipes/slophello
 	@cp -pR slopcc build/slopinux/
 	@cp -pR tests/slopcc build/slopinux/tests/
-	@cp -pR spam/recipes/slopcc spam/recipes/slopcc-bootstrap build/slopinux/spam/recipes/
+	@cp -pR spam/recipes/slopcc spam/recipes/slopcc-bootstrap spam/recipes/slophello build/slopinux/spam/recipes/
 	@cp -p scripts/slopcc-stage2.mk scripts/count-insns.sh scripts/qemu-insn-count.c \
 	    scripts/make-slopcc-packages.py build/slopinux/scripts/
 

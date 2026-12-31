@@ -99,6 +99,10 @@ here have the rest.
   give outside, after the upgrade `cc` must link the new library, and after the rollback the old
   one. All of these programs run. 105 checks. It has no default-build twin (`NO_TWIN` in
   `run-test-images-test.py`).
+  Since 0.2.0 the prepared `slopcc` has no library, and the suite takes another path with the package `sloplibc`
+  (86 checks): `slopcc` builds from source without it, is not installed without it and brings it along. Recipes with
+  the paths of D-261 and with `cc` give the program of the same compiler and library. An older `slopcc` with the
+  library, put together from the two packages, serves the old recipes, and `upgrade` and `rollback` go between both.
   In slopcc's own repository `make system-check` runs it too, with the recipe and the packages of that
   tree: Slopinux/slopinux takes them from a release that is pinned there, and so notices a wrong recipe
   only after it is published. About 1 minute.
